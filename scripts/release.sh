@@ -42,8 +42,7 @@ if [ "$FROM_UPSTREAM" = 1 ]; then
 fi
 
 echo "release: 3/4 内置插件同步"
-"$REPO/scripts/sync-skin.sh"
-[ -x "$REPO/scripts/sync-home.sh" ] && "$REPO/scripts/sync-home.sh" || true
+"$REPO/scripts/sync-plugin.sh" --all
 
 echo "release: 4/4 打包（签名 + 更新归档 + DMG）"
 "$REPO/scripts/build-mac.sh" $([ "$FROM_UPSTREAM" = 1 ] && echo --rebuild-payload || true)

@@ -6,23 +6,37 @@
 #   4) DMG 拷到输出目录，命名 Phelow-<版本>.dmg
 # 版本的唯一来源是 mygo/mygo.config.ts 的 version（接产品线：0.5.1 Electron → 0.6.0 mygo）。
 #
-# 用法：scripts/build-mac.sh [--out ~/Desktop] [--rebuild-payload]
+# 用法：scripts/build-mac.sh [--out ~/Desktop] [--rebuild-payload] [--scratch]
 #   不签名、不公证（ad-hoc 而已）：分发前的 Developer ID 签名是 M3 另一项，还没做。
+#
+# --scratch（2026-12-29）：不在 mygo/ 里构建，在它的临时克隆里（APFS clone，秒级、不多占空间）：
+#   产物在 .build-scratch/darwin-arm64/，feed 暂存和 DMG 照常。mygo/build/ 里的 Phelow.app 有进程在跑时
+#   **必须**用它——那是用户从构建目录启动的 Pi（2026-12-29 就是这样），原地重建会把它脚下的文件换掉，
+#   新起的 worker 读不到文件就坏。脚本自己会查：有进程从那里跑、又没给 --scratch，就拒绝。
 set -euo pipefail
 unset CDPATH
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUTDIR="$HOME/Desktop"
 REBUILD=0
+SCRATCH=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--out) OUTDIR="$2"; shift 2 ;;
 	--rebuild-payload) REBUILD=1; shift ;;
-	*) echo "usage: $0 [--out dir] [--rebuild-payload]" >&2; exit 2 ;;
+	--scratch) SCRATCH=1; shift ;;
+	*) echo "usage: $0 [--out dir] [--rebuild-payload] [--scratch]" >&2; exit 2 ;;
 	esac
 done
 
 fail() { echo "build-mac: $*" >&2; exit 1; }
+
+# 运行中的 Pi 的保护（见文件头的 --scratch）：有进程从 mygo/build 的 Phelow.app 里跑，就不动那个目录。
+LIVE_APP="$REPO/mygo/build/darwin-arm64/Phelow.app"
+if [ "$SCRATCH" != 1 ] && pgrep -f "$LIVE_APP/" >/dev/null 2>&1; then
+	fail "有进程正从 ${LIVE_APP} 运行（用户的 Pi？）——原地重建会换掉它脚下的文件。
+  退出那个 app 再跑，或加 --scratch 在克隆里构建（产物在 .build-scratch/，发布脚本自己认）"
+fi
 
 MYGO="$(command -v mygo || true)"
 [ -n "$MYGO" ] && [ -x "$MYGO" ] || MYGO="$HOME/go/bin/mygo"
@@ -43,9 +57,26 @@ rm -rf "$REPO/mygo/resources/runtime"
 mkdir -p "$REPO/mygo/resources"
 cp -cR "$REPO/payload" "$REPO/mygo/resources/runtime"
 
-( cd "$REPO/mygo" && "$MYGO" build -platform darwin/arm64 )
-
-BUILD="$REPO/mygo/build/darwin-arm64"
+if [ "$SCRATCH" = 1 ]; then
+	# 仓库的克隆根，布局和仓库一样：mygo.config.ts 的 updates.changelog 是相对 mygo/ 的 ../CHANGELOG.md，
+	# 所以 CHANGELOG.md 也得在克隆里、放在 mygo/ 的上一级（第一次就漏了它，mygo 读 release notes 时失败）。
+	# cp -c 是 APFS clone：同一卷上秒级、不占双份空间。mygo/build 不拷——那里面可能是运行中的 app。
+	SRC="$REPO/.build-scratch/src"
+	rm -rf "$REPO/.build-scratch"
+	mkdir -p "$SRC/mygo"
+	cp -c "$REPO/CHANGELOG.md" "$SRC/CHANGELOG.md"
+	for entry in "$REPO"/mygo/* "$REPO"/mygo/.[!.]*; do
+		[ -e "$entry" ] || continue
+		case "$entry" in */build) continue ;; esac
+		cp -cR "$entry" "$SRC/mygo/"
+	done
+	echo "build-mac: --scratch：在 $SRC/mygo 里构建"
+	( cd "$SRC/mygo" && "$MYGO" build -platform darwin/arm64 )
+	BUILD="$SRC/mygo/build/darwin-arm64"
+else
+	( cd "$REPO/mygo" && "$MYGO" build -platform darwin/arm64 )
+	BUILD="$REPO/mygo/build/darwin-arm64"
+fi
 APP="$BUILD/Phelow.app"
 [ -d "$APP" ] || fail "mygo build 没有产出 $APP"
 GOT="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" 2>/dev/null || true)"

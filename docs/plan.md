@@ -411,6 +411,8 @@ Phelow.app (mygo；壳常驻，托盘是它的家)
   **实况（2026-12-27，M1）**：这份 checkout 当时没有 `.git`（源码快照，不是 clone），而上游打包脚本硬性读 git（build 号、manifest `.sha`、dirty 判定）。已补**本地快照提交** `8c045dbe5aab…`：源码文件零改动，只加 git 元数据（node_modules、dist、daemon 目录本就被上游 .gitignore 忽略，提交后 `git status` 干净）。后果如实记：manifest `.sha` 是本机快照号，不是上游历史里的提交；「`.sha` 对 HEAD」的核对退化为「自快照以来源码未变」的完整性核对；D6 的「git pull 跟进」在给 checkout 接上真实 remote 之前不成立。可逆（`rm -rf .git` 即回快照状态）。
 
   **2026-12-29 迁移为真 clone**（用户：「上游目录应该由 git clone 出来比较好」）：那份 zip 实为 GitHub「Download ZIP」下的 main 中间提交——用 lockfile + 五个 12/23 改过的源文件交叉定位，再 checkout 候选做文件系统级比对，**10587 个追踪文件逐一一致**，钉死为 `a6f957f27`（2026-12-23 23:16 UTC，v1.11.0 与 v1.12.0 之间，不对应任何 tag；之前 manifest 里的 `8c045db` 是假号）。做法：`git clone --filter=blob:none` 到 `pi-roam-git`，checkout `a6f957f27`，`npm ci` → `hydrate:model-data` → `build:offline` → `apps/roam` 自己的 `build`（顶层脚本不含它），八个 daemon 从旧目录原样拷（逐字节一致、gitignore 的），`build-pieces` → `assemble` → 起全链路跑通后换名；旧目录留作 `pi-roam-zip-20261224`（1.5G，确认没问题后可删）。**与 0.14.0 已发包的唯一差别**：模型数据 `providers/data/*.json` 是 12/28 重新 hydrate 的（12 家提供商的模型表更新了，`main.js`/`worker.js` 因编入 hash 跟着变），源码零变化。`assemble-payload.sh` 的「pieces 的 commit 对 HEAD」检查现在真的在工作（迁移中它正确拒绝了用旧 HEAD 配新 pieces）。
+  **2026-12-29 升到 v1.12.0**（用户：「升」；出 0.14.1）：`git checkout v1.12.0`（`145f6b3a1`，2026-12-25）→ 重跑①–④（lockfile 变了，`npm ci` 必须重跑；`npm ls` 零问题）→ `PHELOW_FORCE=1 build-pieces`（同一天的 pieces 目录已存在，要强制）→ 装配核对提交号。**三个内置插件跟着过**：phelow.home 0.1.2（上游 home 改了 6 个文件：5 个 fork 没动过直接取新版、`contract.web.ts` 三方合并；onboarding 的改动与我们无关——发行版剔除它；上游没有别的插件引用 home 契约或依赖 onboarding）、phelow.skin 0.6.1（`sync-catalogs.mjs` 重生，零键改名）、phelow.settings 0.4.1（`AddThing.kind` 的名字是品牌字符串 `KindName`，照上游契约写法转型；elanor-react 被提到仓库根 `node_modules`，开发用的符号链接重指）。**daemon 不换**：env 的改动是协商启用的 `stagedWrite` 和 Windows 专属修复，更新日志明说旧 daemon 照旧。**验证**：bare 带旧数据原地升级（皮肤、设置弹窗八节、条目页、账户页、深浅色、crew）；临时 HOME 的包内 Pi 全新数据走通首跑全程（兼容端点用本地假 OpenAI 服务应答）和回访首页，「添加…」只列提供商，零页面错误，无「插件已更改」；壳的 Go 解析器吃真实 start 输出（临时 Go 测试），`status` 多一行 `build`、`stop` 仍打印 `stopped`。**出包时发现真 Pi 正从 `mygo/build/` 的 app 运行**（用户 12/28 23:40 从构建目录启动的）——`build-mac.sh` 加运行中保护与 `--scratch`（克隆布局必须和仓库一样：`updates.changelog` 是 `../CHANGELOG.md`，第一次漏了它构建失败），`publish-release.sh` 认 `PHELOW_BUILD_DIR` 并补传增量包（0.12.0–0.14.0 都没传，更新器只能整包）。
+
 - 品牌改动只落壳；页面外观归 `phelow.skin` 插件。壳不做任何插件特判——唯一的例外是 D14：壳认「发行版自带插件」这一张清单（装配时拷进 payload、启动前锁开），不特判任何插件的内部。
 - `~/code/projects/phelow`（旧发行版副本）：与本仓库无关，不进构建、不引用。
 
@@ -479,7 +481,7 @@ Phelow.app (mygo；壳常驻，托盘是它的家)
 | jq | `/opt/homebrew/bin/jq` |
 | Rust | cargo/rustc 1.99.1（Homebrew） |
 | shellcheck | 本机未装；M1 用官方 v0.12.0 临时二进制（下载到 /tmp 跑，不落系统），0 findings |
-| 上游 checkout git | **真 clone**（2026-12-29 起，remote `earendil-works/pi`，停在 `a6f957f27`）；此前是 zip 快照 + 本地假提交 `8c045dbe5aab…`（见 §7 实况） |
+| 上游 checkout git | **真 clone**（2026-12-29 起，remote `earendil-works/pi`），停在 **`v1.12.0`**（`145f6b3a1`，0.14.1 所用；0.14.0 用的是 `a6f957f27`——旧 zip 对应的 main 中间提交）；此前是 zip 快照 + 本地假提交 `8c045dbe5aab…`（见 §7 实况） |
 | 上游 checkout daemon | `packages/env/bin/` 八系统齐（`pi-env-<system>/pi-env`），2026-12-27 核实 |
 | mygo | v1.0.0-beta.17（`~/go/bin/mygo`，Go 模块 `github.com/egoist/mygo`），pure Go 无 cgo，系统 webview |
 | Tauri（已弃用，M2 历史） | 2.13.1（2026-12-12），锁 ≥2.12 |

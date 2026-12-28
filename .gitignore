@@ -7,6 +7,8 @@ payload/
 node_modules/
 mygo/resources/runtime/
 mygo/build/
+# build-mac.sh --scratch 的克隆与产物（mygo/build 的 app 正在运行时用它出包）
+.build-scratch/
 
 # 装配过程的临时目录（最后换入用，见 assemble-payload.sh）
 .payload-stage-*/

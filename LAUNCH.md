@@ -18,20 +18,31 @@ Phelow 壳 = mygo 窗口 + 自带的 Node 26 + 原生上游 Pi Roam。本文件�
 ```sh
 cd /Users/mac/code/projects/pi-roam-distro
 scripts/build-mac.sh                      # → ~/Desktop/Phelow-<版本>.dmg
+scripts/build-mac.sh --scratch            # mygo/build/ 里的 Phelow.app 正在运行时必须用这个
 ```
 
 它做的事：`payload/` 不在就先装配 → 把 `payload/` 克隆进 `mygo/resources/runtime/` → `mygo build -platform darwin/arm64` → DMG 拷到桌面。全流程约 45 秒；.app 约 345MB、DMG 约 60MB。
 版本号的唯一来源是 `mygo/mygo.config.ts` 的 `version`（改它再跑）。
 
-上游更新后跟进：
+**`--scratch`（2026-12-29）**：用户可能直接从 `mygo/build/darwin-arm64/Phelow.app` 启动 Pi（12/28 晚就是这样）。这时 `mygo build` 原地重建会把它脚下的文件换掉，新起的 worker 读不到文件就坏。脚本会查：有进程从那个 app 跑、又没给 `--scratch`，就拒绝；给了就在 `.build-scratch/` 的克隆里构建（APFS clone，秒级；布局和仓库一样——`mygo.config.ts` 的 `updates.changelog` 是相对 `mygo/` 的 `../CHANGELOG.md`，克隆里也得有它），产物在 `.build-scratch/src/mygo/build/darwin-arm64/`，feed 暂存和 DMG 照常。发布时带上产物目录：`PHELOW_BUILD_DIR=$PWD/.build-scratch/src/mygo/build/darwin-arm64 scripts/publish-release.sh`。
+
+上游更新后跟进（2026-12-29 走过一遍：a6f957f → v1.12.0，出 0.14.1）：
 
 ```sh
-git -C ~/code/projects/pi-roam pull           # 必要时 npm ci
-scripts/build-pieces.sh                       # 在上游 checkout 跑它的 pieces:roam:local → pieces/<日期>/
-scripts/build-mac.sh --rebuild-payload        # 重新装配（校验每件的 sha256）→ 出包
+cd ~/code/projects/pi-roam && git fetch --tags && git checkout v1.12.0   # 要跟的 tag；git status 必须干净
+export PATH="$HOME/.nvm/versions/node/v26.15.1/bin:$PATH"
+npm ci --ignore-scripts --registry=https://registry.npmjs.org            # ① lockfile 变了就得重装
+npm run hydrate:model-data                                               # ② 联网，模型数据（gitignore 的）
+npm run build:offline                                                    # ③ 11 个包
+(cd apps/roam && npm run build)                                          # ④ 发行版真正跑的 dist 在这里
+cd ~/code/projects/pi-roam-distro
+PHELOW_FORCE=1 scripts/build-pieces.sh        # pieces/<今天>/（同一天已有就强制重打）
+scripts/assemble-payload.sh pieces/<今天>     # 它会核对 pieces 的提交 == checkout 的 HEAD
 ```
 
-> 上游 checkout 是 `git clone https://github.com/earendil-works/pi.git`（2026-12-29 起；之前是 zip 快照 + 本地假提交，见 `docs/plan.md` §7）。现在停在 **`a6f957f27`**（detached HEAD）——那是旧 zip 对应的真实提交、也是已发的 0.14.0 所用，所以「换地基、包不变」。要跟上游：`git fetch --tags` 后 checkout 要的 tag（最新 release 是 `v1.12.0`），`npm ci` → `npm run hydrate:model-data` → `npm run build:offline` → `(cd apps/roam && npm run build)`，再跑下面的脚本。daemon（`packages/env/bin/`）是 gitignore 的产物，clone 后要放进去（`apps/roam-mac/scripts/nightly-daemons.sh packages/env`，或从旧目录拷）。
+然后**三个内置插件要对着新上游过一遍**（2026-12-29 的做法，下次照这个清单）：首页 fork 看 `git diff <旧> <新> -- apps/roam/plugins/home`，fork 没动过的文件直接取上游新版、两边都动过的三方合并（`git merge-file`），再跑它的 `npm run check`/`npm test`（开发依赖 `@earendil-works/pi-roam` 升到同版本）；皮肤跑 `node scripts/sync-catalogs.mjs`（上游改了键名会报错）；设置插件用临时 tsconfig 对上游源码跑 tsc（做法见它的 README「构建」）。最后在 bare（带旧数据）和临时 HOME 的包内 Pi（全新数据）上各看一遍，再出包（纯上游跟进 patch +1）。
+
+> 上游 checkout 是 `git clone https://github.com/earendil-works/pi.git`（2026-12-29 起；之前是 zip 快照 + 本地假提交，见 `docs/plan.md` §7）。现在停在 **`v1.12.0`**（`145f6b3a1`，2026-12-25；已发的 0.14.1 所用）。0.14.0 用的是 `a6f957f27`——旧 zip 对应的 main 中间提交（1.11.0 与 1.12.0 之间）。daemon（`packages/env/bin/`）是 gitignore 的产物，clone 后要放进去（`apps/roam-mac/scripts/nightly-daemons.sh packages/env`，或从旧目录拷）；上游 env 包的改动若是协商启用的新功能，旧 daemon 不用换（看它 CHANGELOG）。
 
 ## 2. 跑开发版
 
@@ -64,7 +75,7 @@ scripts/sync-plugin.sh --all          # 清单里全部内置插件一次同步
 # 然后在 Pi 里 Apply（或重启）生效
 ```
 
-内置插件的**清单只有一处**：`scripts/lib/builtin-plugins.sh` 的 `BUILTIN_PLUGINS`（`phelow.skin`、`phelow.home`）。装配（`assemble-payload.sh`）、同步（`sync-plugin.sh`）、发版（`release.sh`）、`build.json` 的版本记录全按它走——**加一个内置插件只需在那里加一行**，仓库默认在 `~/code/projects/pi-roam-plugins/<名字>`（`PHELOW_SKIN` / `PHELOW_HOME` 等环境变量可指）。旧的 `sync-skin.sh` / `sync-home.sh` 还在，是 `sync-plugin.sh` 的薄壳。
+内置插件的**清单只有一处**：`scripts/lib/builtin-plugins.sh` 的 `BUILTIN_PLUGINS`（`phelow.skin`、`phelow.home`、`phelow.settings`）。装配（`assemble-payload.sh`）、同步（`sync-plugin.sh`）、发版（`release.sh`）、`build.json` 的版本记录全按它走——**加一个内置插件只需在那里加一行**，仓库默认在 `~/code/projects/pi-roam-plugins/<名字>`（`PHELOW_SKIN` / `PHELOW_HOME` 等环境变量可指）。旧的 `sync-skin.sh` / `sync-home.sh` 还在，是 `sync-plugin.sh` 的薄壳。
 
 皮肤的版本看 `payload/build.json` 的 `plugins`（包内 `plugin.json` 不带 version：上游规定内置插件的版本算 Pi Roam 的）。
 
@@ -94,12 +105,13 @@ PI_NAME=<名> HOME=<home> scripts/phelow.sh start|stop|status|link
 
 ```sh
 scripts/release.sh              # 全流程：同步内置插件 → 打包 → feed/ 暂存归档+manifest
+scripts/release.sh --scratch    # 同上，包在克隆里出（mygo/build 的 app 正在运行时必须）
 scripts/release.sh --upload "rclone copy %s remote:updates.phelow.app"   # 含上传（manifest 最后传）
 ```
 
 feed 托管在 `updates.url`（mygo.config.ts；构建时可用 `PHELOW_FEED_URL` 改写）指向的 HTTPS 目录——自有服务器、R2 等任何静态 HTTPS 均可，GitHub Releases 也可（`updates.github`）。更新签名私钥在本机 mygo 配置目录（`mygo keygen` 生成），**不进仓库**；丢了它已装应用就无法再更新。
 
-每个版本出包后跑 `scripts/publish-release.sh`（上传归档 + manifest 到 GitHub Release 并发布）。已安装的应用：启动 30 秒后静默查一次 + 托盘「检查更新…」；有新版时菜单出现「下载并安装更新 vX」，确认后封面显示下载进度，装完自动重启（新包启动失败自动回滚上一版，mygo 内建）。
+每个版本出包后跑 `scripts/publish-release.sh`（上传归档 + manifest 到 GitHub Release 并发布；用 `--scratch` 出的包要带 `PHELOW_BUILD_DIR`，见 §1）。已安装的应用：启动 30 秒后静默查一次 + 托盘「检查更新…」；有新版时菜单出现「下载并安装更新 vX」，确认后封面显示下载进度，装完自动重启（新包启动失败自动回滚上一版，mygo 内建）。
 
 ## 6. 纪律
 

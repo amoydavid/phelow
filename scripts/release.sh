@@ -11,6 +11,7 @@
 # 用法：
 #   scripts/release.sh                  # 用现成 payload/feed 出包 + 暂存 feed 文件
 #   scripts/release.sh --from-upstream  # 从上游 pull 开始全量重跑（含 --rebuild-payload）
+#   scripts/release.sh --scratch        # 同上，但包在克隆里出（mygo/build 的 app 正在运行时必须）
 #   scripts/publish-release.sh          # 把归档 + manifest + DMG 发到 GitHub Release（应用从这里更新）
 #
 # 版本号：手工改 mygo/mygo.config.ts（规则：壳功能 minor +1；纯上游跟进 patch +1）；
@@ -20,12 +21,14 @@ unset CDPATH
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 FROM_UPSTREAM=0
+SCRATCH=0
 UPLOAD_CMD=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--from-upstream) FROM_UPSTREAM=1; shift ;;
+	--scratch) SCRATCH=1; shift ;;
 	--upload) UPLOAD_CMD="$2"; shift 2 ;;
-	*) echo "usage: $0 [--from-upstream] [--upload <命令 %s 为 feed 目录>]" >&2; exit 2 ;;
+	*) echo "usage: $0 [--from-upstream] [--scratch] [--upload <命令 %s 为 feed 目录>]" >&2; exit 2 ;;
 	esac
 done
 
@@ -45,7 +48,7 @@ echo "release: 3/4 内置插件同步"
 "$REPO/scripts/sync-plugin.sh" --all
 
 echo "release: 4/4 打包（签名 + 更新归档 + DMG）"
-"$REPO/scripts/build-mac.sh" $([ "$FROM_UPSTREAM" = 1 ] && echo --rebuild-payload || true)
+"$REPO/scripts/build-mac.sh" $([ "$FROM_UPSTREAM" = 1 ] && echo --rebuild-payload || true) $([ "$SCRATCH" = 1 ] && echo --scratch || true)
 
 FEED="$REPO/feed"
 ls "$FEED"/update-darwin-arm64.json >/dev/null 2>&1 || fail() {
@@ -58,5 +61,8 @@ if [ -n "$UPLOAD_CMD" ]; then
 	echo "release: 已发布——已安装的应用将在下次检查时看到新版本"
 else
 	echo "release: feed 文件在 ${FEED}——手动上传（建议 manifest 最后传）"
+fi
+if [ "$SCRATCH" = 1 ]; then
+	echo "release: 包在 $REPO/.build-scratch/ 下；发布用 PHELOW_BUILD_DIR=$REPO/.build-scratch/src/mygo/build/darwin-arm64 scripts/publish-release.sh"
 fi
 echo "release: 完成。安装：打开 DMG 拖进「应用程序」覆盖；已装应用等更新提示或托盘「检查更新…」"

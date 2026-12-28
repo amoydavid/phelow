@@ -21,7 +21,7 @@ Phelow 是 [Pi Roam](https://github.com/earendil-works/pi-roam)（MIT）的 macO
 | 路径 | 是什么 |
 |---|---|
 | `mygo/` | 壳（Go）：`main.go` 窗口/托盘/启动状态机，`runtime.go` 运行时契约，`pluginlock.go` 内置插件锁，`shellbridge.go` 原生选目录桥，`shell/` 启动封面，`icons/` 品牌图标（`make.sh` 再生成） |
-| `scripts/` | 发行流水线：`build-pieces.sh`（上游打包）→ `assemble-payload.sh`（装配 + 瘦身 + 内置插件）→ `build-mac.sh`（一条命令出 .app + DMG）；`phelow.sh` 不经壳管运行时；`sync-skin.sh` / `sync-home.sh` 内置插件开发环 |
+| `scripts/` | 发行流水线：`build-pieces.sh`（上游打包）→ `assemble-payload.sh`（装配 + 瘦身 + 内置插件）→ `build-mac.sh`（一条命令出 .app + DMG）；`phelow.sh` 不经壳管运行时；`sync-plugin.sh` 内置插件开发环（清单在 `lib/builtin-plugins.sh`） |
 | `docs/plan.md` | 唯一事实源：架构、每条决策的编号与依据（D1–D16）、各里程碑的实测结论 |
 | `payload/`、`pieces/` | 构建产物与输入（不进 git） |
 | `LICENSE` | MIT |

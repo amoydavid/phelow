@@ -59,22 +59,14 @@ go run .          # 用仓库的 payload/，连名为 phelow 的 Pi
 皮肤已内置进 payload（D14），**不要再往 `~/.config/pi/server/<名>/plugins/` 里 symlink 皮肤仓库**——那会和内置的那份撞名，上游把两份都拒，皮肤直接消失。
 
 ```sh
-scripts/sync-skin.sh        # 皮肤工作区 → payload/…/plugins/phelow.skin/（拷贝规则和装配同一份）
+scripts/sync-plugin.sh phelow.skin    # 皮肤工作区 → payload/…/plugins/phelow.skin/（拷贝规则和装配同一份）
+scripts/sync-plugin.sh --all          # 清单里全部内置插件一次同步
 # 然后在 Pi 里 Apply（或重启）生效
 ```
 
-正式出包时皮肤随 `scripts/assemble-payload.sh` 进 payload；皮肤仓库默认在 `~/code/projects/pi-roam-plugins/phelow.skin`（`$PHELOW_SKIN` 可指）。皮肤的版本看 `payload/build.json` 的 `plugins`（包内 `plugin.json` 不带 version：上游规定内置插件的版本算 Pi Roam 的）。
+内置插件的**清单只有一处**：`scripts/lib/builtin-plugins.sh` 的 `BUILTIN_PLUGINS`（`phelow.skin`、`phelow.home`）。装配（`assemble-payload.sh`）、同步（`sync-plugin.sh`）、发版（`release.sh`）、`build.json` 的版本记录全按它走——**加一个内置插件只需在那里加一行**，仓库默认在 `~/code/projects/pi-roam-plugins/<名字>`（`PHELOW_SKIN` / `PHELOW_HOME` 等环境变量可指）。旧的 `sync-skin.sh` / `sync-home.sh` 还在，是 `sync-plugin.sh` 的薄壳。
 
-## 2c. 改首页（phelow.home）
-
-和皮肤同款的内置 + 同步机制：
-
-```sh
-scripts/sync-home.sh       # phelow.home 工作区 → payload/…/plugins/phelow.home/
-# 然后在 Pi 里 Apply（或重启）生效
-```
-
-首页仓库默认在 `~/code/projects/pi-roam-plugins/phelow.home`（`$PHELOW_HOME` 可指）。注意：`assemble-payload.sh` 目前只自动装配 phelow.skin，phelow.home 靠 `sync-home.sh` 进 payload——出正式包前先跑一次 sync，确认 `payload/…/plugins/` 里两份都在。
+皮肤的版本看 `payload/build.json` 的 `plugins`（包内 `plugin.json` 不带 version：上游规定内置插件的版本算 Pi Roam 的）。
 
 ## 3. 测试
 

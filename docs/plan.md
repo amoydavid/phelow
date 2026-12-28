@@ -382,7 +382,7 @@ Phelow.app (mygo；壳常驻，托盘是它的家)
 
 **自身更新**走 mygo 内建更新器：`mygo keygen` 的 Ed25519 公钥编进应用，`mygo build` 用私钥（本机 mygo 配置目录，不进仓库）产出签名的整包归档、delta（bsdiff，对最近 3 版）与 manifest；feed = `updates.url` 指向的 HTTPS 静态目录（正式托管待定稿：自有服务器 / R2 / GitHub Releases 均可，构建时 `PHELOW_FEED_URL` 可改写）。壳内 UX 自绘：托盘「检查更新…」+ 启动 30 秒后静默检查；有新版 → 菜单「下载并安装更新 vX」→ 确认后封面切到下载进度页 → `Install` → `App.Relaunch`。新包启动失败自动回滚上一版（mygo 内建）。
 
-**上游跟随**（D20，运行时不单独走通道）：`scripts/release.sh` 全流程——上游 pull → pieces → 装配 → sync 内置插件 → 签名打包 → feed 暂存/上传。版本规则：壳功能 minor +1；纯上游跟进 patch +1。上游核心的更新随整包带进应用；更新重启后运行中的旧核心服务继续跑到下次服务重启才换新核心（文档写明）。上游 checkout 需先接真实 remote（当前是本地快照提交，见 §7）。
+**上游跟随**（D20，运行时不单独走通道）：`scripts/release.sh` 全流程——上游 pull → pieces → 装配 → sync 内置插件 → 签名打包 → feed 暂存/上传。版本规则：壳功能 minor +1；纯上游跟进 patch +1。上游核心的更新随整包带进应用；更新重启后运行中的旧核心服务继续跑到下次服务重启才换新核心（文档写明）。上游 checkout 已是真 clone（2026-12-29，见 §7），`git pull`/`git fetch --tags` 跟进。
 
 - **D18 更新器 = mygo 内建 + 自绘 UX**（不用 updater 插件的 Sparkle 窗口，保持封面状态机一致性；`mygo.Updater` API 直用）
 - **D19 feed = HTTPS 静态目录**（GitHub Releases 与 R2 为备选；发布脚本把 manifest 最后传）
@@ -409,6 +409,8 @@ Phelow.app (mygo；壳常驻，托盘是它的家)
 - `~/code/projects/pi-roam`（上游 checkout，同时是构建输入）：**源码只读**。
   能变的只有它自己文档化构建流程本来就会写的地方（`packages/*/dist` 构建产物、`packages/env/bin` 的 daemon 就位）——那是构建输入/产物，不是对上游的改动。发行产物一律落本仓库 `pieces/`、`payload/`（gitignore）。
   **实况（2026-12-27，M1）**：这份 checkout 当时没有 `.git`（源码快照，不是 clone），而上游打包脚本硬性读 git（build 号、manifest `.sha`、dirty 判定）。已补**本地快照提交** `8c045dbe5aab…`：源码文件零改动，只加 git 元数据（node_modules、dist、daemon 目录本就被上游 .gitignore 忽略，提交后 `git status` 干净）。后果如实记：manifest `.sha` 是本机快照号，不是上游历史里的提交；「`.sha` 对 HEAD」的核对退化为「自快照以来源码未变」的完整性核对；D6 的「git pull 跟进」在给 checkout 接上真实 remote 之前不成立。可逆（`rm -rf .git` 即回快照状态）。
+
+  **2026-12-29 迁移为真 clone**（用户：「上游目录应该由 git clone 出来比较好」）：那份 zip 实为 GitHub「Download ZIP」下的 main 中间提交——用 lockfile + 五个 12/23 改过的源文件交叉定位，再 checkout 候选做文件系统级比对，**10587 个追踪文件逐一一致**，钉死为 `a6f957f27`（2026-12-23 23:16 UTC，v1.11.0 与 v1.12.0 之间，不对应任何 tag；之前 manifest 里的 `8c045db` 是假号）。做法：`git clone --filter=blob:none` 到 `pi-roam-git`，checkout `a6f957f27`，`npm ci` → `hydrate:model-data` → `build:offline` → `apps/roam` 自己的 `build`（顶层脚本不含它），八个 daemon 从旧目录原样拷（逐字节一致、gitignore 的），`build-pieces` → `assemble` → 起全链路跑通后换名；旧目录留作 `pi-roam-zip-20261224`（1.5G，确认没问题后可删）。**与 0.14.0 已发包的唯一差别**：模型数据 `providers/data/*.json` 是 12/28 重新 hydrate 的（12 家提供商的模型表更新了，`main.js`/`worker.js` 因编入 hash 跟着变），源码零变化。`assemble-payload.sh` 的「pieces 的 commit 对 HEAD」检查现在真的在工作（迁移中它正确拒绝了用旧 HEAD 配新 pieces）。
 - 品牌改动只落壳；页面外观归 `phelow.skin` 插件。壳不做任何插件特判——唯一的例外是 D14：壳认「发行版自带插件」这一张清单（装配时拷进 payload、启动前锁开），不特判任何插件的内部。
 - `~/code/projects/phelow`（旧发行版副本）：与本仓库无关，不进构建、不引用。
 
@@ -421,7 +423,7 @@ Phelow.app (mygo；壳常驻，托盘是它的家)
 | pieces 构建需外网 | nodejs.org 官方包 + npm 的 esbuild | 构建机要求写进 README |
 | payload 体积 | — | 已量并瘦身（2026-12-27）：payload 502→331MB；mygo .app 345MB、DMG 60MB，见 §3.2 与 M2.5 瘦身 |
 | stdout 正则 | 依赖 start 输出的行形；上游措辞可能随版本变（现为「prints its port, an owner link」） | 已定死（M1 实测回写 §3.4）：端口认首个 ` port <数字>`、链接认首个 `https?://\S+`，不认品牌词 |
-| 上游跟进成本 | `git pull` 上游后可能要 `npm ci`、重建、重跑 pieces；node pin（pins.env）变更时连带校验值变；checkout 需真实 remote（现在只有本地快照提交，见 §7） | 跟随流程写进 M3 的 README；`build-pieces.sh` 每次全量校验，pin 变了脚本会明白报错 |
+| 上游跟进成本 | `git pull` 上游后可能要 `npm ci`、重建、重跑 pieces；node pin（pins.env）变更时连带校验值变；checkout 已是真 clone（2026-12-29，见 §7） | 跟随流程写进 M3 的 README；`build-pieces.sh` 每次全量校验，pin 变了脚本会明白报错 |
 | Windows | WebView2 路线成立（装配参数化）但未排期 | 后议 |
 
 ---
@@ -477,7 +479,7 @@ Phelow.app (mygo；壳常驻，托盘是它的家)
 | jq | `/opt/homebrew/bin/jq` |
 | Rust | cargo/rustc 1.99.1（Homebrew） |
 | shellcheck | 本机未装；M1 用官方 v0.12.0 临时二进制（下载到 /tmp 跑，不落系统），0 findings |
-| 上游 checkout git | **无 .git**（源码快照）；M1 已补本地快照提交 `8c045dbe5aab…`（见 §7 实况），跟进上游前需接真实 remote |
+| 上游 checkout git | **真 clone**（2026-12-29 起，remote `earendil-works/pi`，停在 `a6f957f27`）；此前是 zip 快照 + 本地假提交 `8c045dbe5aab…`（见 §7 实况） |
 | 上游 checkout daemon | `packages/env/bin/` 八系统齐（`pi-env-<system>/pi-env`），2026-12-27 核实 |
 | mygo | v1.0.0-beta.17（`~/go/bin/mygo`，Go 模块 `github.com/egoist/mygo`），pure Go 无 cgo，系统 webview |
 | Tauri（已弃用，M2 历史） | 2.13.1（2026-12-12），锁 ≥2.12 |

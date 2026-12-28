@@ -84,8 +84,8 @@ if [ -n "$HEAD" ]; then
 elif [ -n "${PHELOW_EXPECT_COMMIT:-}" ]; then
 	[ "$COMMIT" = "$PHELOW_EXPECT_COMMIT" ] || fail "the pieces are of commit $COMMIT, expected $PHELOW_EXPECT_COMMIT"
 else
-	# The upstream checkout on this machine carries no git metadata (a source snapshot, 2026-12-27):
-	# nothing to compare against, the pieces' own hashes stay the check.
+	# No HEAD to compare against (a checkout without git metadata, as the 2026-12-27 source snapshot was):
+	# the pieces' own hashes stay the check.
 	warn "the checkout at $UPSTREAM has no git metadata: the commit $COMMIT is not checked against a HEAD (set PHELOW_EXPECT_COMMIT to pin it)"
 fi
 NODE_VERSION="$("$JQ" -r '.node' "$MANIFEST")"
@@ -166,8 +166,8 @@ mv "$STAGE/t-node/bin/esbuild" "$MODULES/@esbuild/$PLATFORM/bin/esbuild"
 . "$REPO/scripts/lib/builtin-plugins.sh"
 PLUGINS_JSON="$(builtin_plugins_json)"
 
-# 附录 B step 7: which build this is. The checkout here has no git metadata, so the build's time
-# is the manifest's (when the pieces channel was written, UTC), not a commit's.
+# 附录 B step 7: which build this is. The build's time is the manifest's (when the pieces channel was
+# written, UTC) — the commit's own time is in the upstream's history, not the manifest's.
 COMMITTED_AT="$(TZ=UTC stat -f %Sm -t %Y-%m-%dT%H:%M:%SZ "$MANIFEST")"
 printf '{ "commit": "%s", "committedAt": "%s", "node": "%s", "plugins": %s }\n' \
 	"$SHA" "$COMMITTED_AT" "$NODE_VERSION" "$PLUGINS_JSON" >"$OUT/build.json"

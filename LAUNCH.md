@@ -31,7 +31,7 @@ scripts/build-pieces.sh                       # 在上游 checkout 跑它的 pie
 scripts/build-mac.sh --rebuild-payload        # 重新装配（校验每件的 sha256）→ 出包
 ```
 
-> 注意：这份 checkout 目前只有本地快照提交（没有真实 remote），「pull 跟进」要先给它接上 remote，见 `docs/plan.md` §7。
+> 上游 checkout 是 `git clone https://github.com/earendil-works/pi.git`（2026-12-29 起；之前是 zip 快照 + 本地假提交，见 `docs/plan.md` §7）。现在停在 **`a6f957f27`**（detached HEAD）——那是旧 zip 对应的真实提交、也是已发的 0.14.0 所用，所以「换地基、包不变」。要跟上游：`git fetch --tags` 后 checkout 要的 tag（最新 release 是 `v1.12.0`），`npm ci` → `npm run hydrate:model-data` → `npm run build:offline` → `(cd apps/roam && npm run build)`，再跑下面的脚本。daemon（`packages/env/bin/`）是 gitignore 的产物，clone 后要放进去（`apps/roam-mac/scripts/nightly-daemons.sh packages/env`，或从旧目录拷）。
 
 ## 2. 跑开发版
 

@@ -3,7 +3,8 @@
 // 所以渲染这一步用 Go 自己做；icns 的封装仍交给 iconutil（icons/make.sh）。
 //
 // 几何来自品牌的 phelow-mark.svg（media-desk/assets/brand）：两根圆角竖条（18×57，r=8，x=8/34），
-// 经 translate(24,9) skewX(-16)——tan16°≈0.2867，竖条底每下降 1 就向左偏 0.2867，斜角 16°。
+// 经 translate(24,9) skewX(-16)——tan16°≈0.2867。配色 = 设计语言主色（DESIGN.md §4.3/D1）：
+// 靛蓝 #4f46e5，标志渐变 #4f46e5 → #9333ea（只留在标志上）；界面强调色是平的靛蓝。
 // mark 的内容包围盒（变换后）是 (8.774,33)-(69.118,90)，代码里以它的中心做定位。
 //
 // 用法（在 mygo/ 下）：go run ./icons/gen -out icons
@@ -110,15 +111,15 @@ func main() {
 				continue
 			}
 			bars := coverageBars(px, py, ox, oy, K, ss)
-			// 底板渐变 #20302B（上）→ #17241F（下）；竖笔 #68AC71
-			t := py / S
-			br := lerp(0x20, 0x17, t)
-			bg := lerp(0x30, 0x24, t)
-			bb := lerp(0x2B, 0x1F, t)
+			// 底板渐变 #4F46E5（左上）→ #9333EA（右下，135°）；竖笔白（D17：配色统一到设计语言靛紫）
+			t := (px/S + py/S) / 2
+			br := lerp(0x4F, 0x93, t)
+			bg := lerp(0x46, 0x33, t)
+			bb := lerp(0xE5, 0xEA, t)
 			i := (y*S + x) * 4
-			img.Pix[i+0] = uint8(lerp(br, 0x68, bars) + 0.5)
-			img.Pix[i+1] = uint8(lerp(bg, 0xAC, bars) + 0.5)
-			img.Pix[i+2] = uint8(lerp(bb, 0x71, bars) + 0.5)
+			img.Pix[i+0] = uint8(lerp(br, 0xFF, bars) + 0.5)
+			img.Pix[i+1] = uint8(lerp(bg, 0xFF, bars) + 0.5)
+			img.Pix[i+2] = uint8(lerp(bb, 0xFF, bars) + 0.5)
 			img.Pix[i+3] = uint8(plate*255 + 0.5)
 		}
 	}

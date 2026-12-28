@@ -140,12 +140,11 @@ func setStep(step int, detail string) {
 // 这个脚本不存在，看到的仍是上游原样。
 const signInPreload = `(function () {
   "use strict";
-  var BRAND = "#68ac71";
   function palette() {
     var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     return dark
-      ? { bg: "#1e1e20", fg: "#f2f2f4", dim: "#98989d" }
-      : { bg: "#ffffff", fg: "#1c1c1e", dim: "#6e6e73" };
+      ? { bg: "#1e1e20", fg: "#f2f2f4", dim: "#98989d", accent: "#96a4fb" }
+      : { bg: "#ffffff", fg: "#1c1c1e", dim: "#6e6e73", accent: "#4f46e5" };
   }
   function go() {
     if (!/_pi-roam\/sign-in\//.test(location.pathname + location.search)) return;
@@ -156,7 +155,7 @@ const signInPreload = `(function () {
     var box = d.createElement("div");
     box.style.cssText = "text-align:center;color:" + c.fg + ";font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Helvetica Neue',sans-serif;";
     box.innerHTML =
-      '<svg viewBox="8.774 33 60.344 57" width="52" height="49" aria-hidden="true"><g transform="translate(24 9) skewX(-16)" fill="' + BRAND + '"><rect x="8" y="24" width="18" height="57" rx="8"></rect><rect x="34" y="24" width="18" height="57" rx="8"></rect></g></svg>' +
+      '<svg viewBox="8.774 33 60.344 57" width="52" height="49" aria-hidden="true"><g transform="translate(24 9) skewX(-16)" fill="' + c.accent + '"><rect x="8" y="24" width="18" height="57" rx="8"></rect><rect x="34" y="24" width="18" height="57" rx="8"></rect></g></svg>' +
       '<div style="font-size:22px;font-weight:600;margin:18px 0 10px;">Phelow</div>' +
       '<div style="font-size:14px;color:' + c.dim + ';">正在签入…</div>';
     var ov = d.createElement("div");

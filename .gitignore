@@ -14,3 +14,6 @@ feed/
 payload.old/
 
 .DS_Store
+
+# 图标生成器的中间产物（make.sh 从 gen/main.go 重新生成，进仓库的是 mygo/icons/ 下的成品）
+mygo/icons/gen/*.png

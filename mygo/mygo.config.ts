@@ -11,7 +11,7 @@
 export default {
   name: "Phelow",
   identifier: "dev.phelow.app",
-  version: "0.12.0",
+  version: "0.13.0",
   out: "build",
   slug: "phelow",
   updates: {

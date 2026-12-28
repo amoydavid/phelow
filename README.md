@@ -8,6 +8,14 @@ Phelow 是 [Pi Roam](https://github.com/earendil-works/pi-roam)（MIT）的 macO
 - **选目录是原生的**：页面里的文件夹选择接 macOS 的 NSOpenPanel（壳经 mygo Bind 暴露唯一的只读方法）；浏览器里打开同一页面则保持上游的页内浏览器。
 - **构建输入是原生上游 checkout**：上游更新后重跑两条脚本即可跟进，源码零补丁。
 
+## 效果
+
+| 开始一个会话 | 会话进行中 |
+|---|---|
+| ![开始一个会话](docs/screenshots/start.png) | ![会话进行中](docs/screenshots/chat.png) |
+
+左侧是常驻侧栏（新建/搜索/归档），右侧主区顶部的绿色双竖笔即品牌 mark；两张图里都没有原生标题栏——内容铺满窗口，红绿灯浮在页面上。
+
 ## 目录
 
 | 路径 | 是什么 |

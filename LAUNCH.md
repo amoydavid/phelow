@@ -94,6 +94,10 @@ PI_NAME=<名> HOME=<home> scripts/phelow.sh start|stop|status|link
 
 ## 5. 发布与自动更新
 
+一次性：`gh auth login`（GitHub CLI 授权）+ `gh repo edit amoydavid/phelow --visibility public`（更新检查与开源都需要公开仓库，确认后执行）。
+
+每个版本：
+
 发布（有更新签名密钥后，`mygo build` 自动产出签名归档/manifest/delta）：
 
 ```sh
@@ -103,7 +107,7 @@ scripts/release.sh --upload "rclone copy %s remote:updates.phelow.app"   # 含�
 
 feed 托管在 `updates.url`（mygo.config.ts；构建时可用 `PHELOW_FEED_URL` 改写）指向的 HTTPS 目录——自有服务器、R2 等任何静态 HTTPS 均可，GitHub Releases 也可（`updates.github`）。更新签名私钥在本机 mygo 配置目录（`mygo keygen` 生成），**不进仓库**；丢了它已装应用就无法再更新。
 
-已安装的应用：启动 30 秒后静默查一次 + 托盘「检查更新…」；有新版时菜单出现「下载并安装更新 vX」，确认后封面显示下载进度，装完自动重启（新包启动失败自动回滚上一版，mygo 内建）。
+每个版本出包后跑 `scripts/publish-release.sh`（上传归档 + manifest 到 GitHub Release 并发布）。已安装的应用：启动 30 秒后静默查一次 + 托盘「检查更新…」；有新版时菜单出现「下载并安装更新 vX」，确认后封面显示下载进度，装完自动重启（新包启动失败自动回滚上一版，mygo 内建）。
 
 ## 6. 纪律
 

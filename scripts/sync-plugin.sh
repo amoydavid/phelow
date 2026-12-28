@@ -23,10 +23,10 @@ PAYLOAD="${PHELOW_PAYLOAD:-$REPO/payload}"
 sync_one() {
 	local name="$1" src="$2" version="$3"
 	local dst="$PAYLOAD/pi-roam/node_modules/@earendil-works/pi-roam/plugins/$name"
-	[ -d "$dst" ] || fail "$dst 不在：payload 里还没有内置的 $name，先跑 scripts/assemble-payload.sh"
+	[ -d "$dst" ] || fail "${dst} 不在：payload 里还没有内置的 ${name}，先跑 scripts/assemble-payload.sh"
 	builtin_plugin_copy "$src" "$dst"
 	builtin_plugin_assert "$dst" "$name" "$src"
-	echo "sync-plugin: $name $version → $dst"
+	echo "sync-plugin: ${name} ${version} → ${dst}"
 }
 
 sync_match() {

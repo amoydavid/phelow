@@ -57,6 +57,6 @@ if [ -n "$UPLOAD_CMD" ]; then
 	${UPLOAD_CMD//%s/$FEED}
 	echo "release: 已发布——已安装的应用将在下次检查时看到新版本"
 else
-	echo "release: feed 文件在 $FEED——手动上传（建议 manifest 最后传）"
+	echo "release: feed 文件在 ${FEED}——手动上传（建议 manifest 最后传）"
 fi
 echo "release: 完成。安装：打开 DMG 拖进「应用程序」覆盖；已装应用等更新提示或托盘「检查更新…」"

@@ -28,12 +28,12 @@ builtin_fail() {
 # build.json（版本记录）都按这张清单走，不用再改它们。
 #   phelow.skin     皮肤（D14，M2.7）
 #   phelow.home     首页 fork（2026-12-28，接管上游 home+onboarding）
-#   phelow.settings Phelow 设置弹窗（phelow.settings/plan.md；进包时机由它自己的 M4 定，先注释着）
+#   phelow.settings Phelow 设置弹窗（phelow.settings/plan.md，0.4.0 起进包）
 BUILTIN_PLUGINS=(
 	"phelow.skin=PHELOW_SKIN"
 	"phelow.home=PHELOW_HOME"
+	"phelow.settings=PHELOW_SETTINGS"
 )
-# "phelow.settings=PHELOW_SETTINGS"
 
 # 清单里每一项依次回调：$1=名字 $2=源目录（存在已校验）$3=版本
 builtin_each() {
@@ -113,7 +113,7 @@ builtin_plugin_assert() {
 		else
 			[ -f "$dst/$must" ] || continue      # 没给源：目标里有就算
 		fi
-		[ -f "$dst/$must" ] || builtin_fail "$dst 里没有 $must（源里声明了 $must）"
+		[ -f "$dst/$must" ] || builtin_fail "${dst} 里没有 ${must}（源里声明了 ${must}）"
 		have=1
 	done
 	[ "$have" = 1 ] || builtin_fail "${src:-$dst} 里一个 facet 文件都没有（server.ts / web.tsx / worker.ts）"

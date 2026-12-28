@@ -6,12 +6,12 @@
 #   - 上游 checkout 接了真实 remote（跟进上游的前提，见 docs/plan.md §7）
 #   - pieces/（上游打包）、payload/（装配）有现成产物；--from-upstream 重跑前两步
 #   - 更新签名密钥（mygo keygen，见 LAUNCH.md「发布与更新」）
-#   - feed 托管：updates.url 指向的 HTTPS 目录可写（rclone/scp；GitHub Releases 亦可）
+#   - feed 托管：updates.github 指向的 GitHub 仓库（或 updates.url 的 HTTPS 目录可写）
 #
 # 用法：
 #   scripts/release.sh                  # 用现成 payload/feed 出包 + 暂存 feed 文件
 #   scripts/release.sh --from-upstream  # 从上游 pull 开始全量重跑（含 --rebuild-payload）
-#   scripts/release.sh --upload "rclone copy feed/ remote:updates.phelow.app"   # 发布上传
+#   scripts/publish-release.sh          # 把归档 + manifest + DMG 发到 GitHub Release（应用从这里更新）
 #
 # 版本号：手工改 mygo/mygo.config.ts（规则：壳功能 minor +1；纯上游跟进 patch +1）；
 # CHANGELOG.md 必须有对应 `## [x.y.z] - 日期` 小节（更新器读它做 release notes）。

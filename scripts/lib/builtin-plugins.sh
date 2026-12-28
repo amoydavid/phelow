@@ -21,6 +21,46 @@ builtin_fail() {
 	exit 1
 }
 
+# ── 发行版自带插件清单（单一事实源，2026-12-28 泛化）─────────────────────────────────────────
+# 每项 `名字=环境变量名`：源目录默认 ~/code/projects/pi-roam-plugins/<名字>，环境变量可改。
+# 加一个内置插件 = 这里加一行；assemble-payload.sh（装配）、sync-plugin.sh（开发时同步）、
+# build.json（版本记录）都按这张清单走，不用再改它们。
+#   phelow.skin     皮肤（D14，M2.7）
+#   phelow.home     首页 fork（2026-12-28，接管上游 home+onboarding）
+#   phelow.settings Phelow 设置弹窗（phelow.settings/plan.md；进包时机由它自己的 M4 定，先注释着）
+BUILTIN_PLUGINS=(
+	"phelow.skin=PHELOW_SKIN"
+	"phelow.home=PHELOW_HOME"
+)
+# "phelow.settings=PHELOW_SETTINGS"
+
+# 清单里每一项依次回调：$1=名字 $2=源目录（存在已校验）$3=版本
+builtin_each() {
+	local entry name envvar src
+	for entry in "${BUILTIN_PLUGINS[@]}"; do
+		name="${entry%%=*}"
+		envvar="${entry#*=}"
+		src="${!envvar:-/Users/mac/code/projects/pi-roam-plugins/$name}"
+		[ -d "$src" ] || builtin_fail "no $name repository at $src (set $envvar)"
+		"$1" "$name" "$src" "$(builtin_plugin_version "$src")"
+	done
+}
+
+# build.json 的 plugins 对象（JSON 片段），按清单生成：{"phelow.skin":"0.5.1","phelow.home":"0.1.1"}
+builtin_plugins_json() {
+	local entry name envvar src out="" first=1
+	for entry in "${BUILTIN_PLUGINS[@]}"; do
+		name="${entry%%=*}"
+		envvar="${entry#*=}"
+		src="${!envvar:-/Users/mac/code/projects/pi-roam-plugins/$name}"
+		[ -d "$src" ] || builtin_fail "no $name repository at $src (set $envvar)"
+		[ $first -eq 1 ] || out+=", "
+		first=0
+		out+="\"$name\": \"$(builtin_plugin_version "$src")\""
+	done
+	printf '{ %s }' "$out"
+}
+
 # rsync 在哪：PATH 里的，或 Homebrew 的，或系统自带的（装配可能在很干净的 PATH 下跑，与 jq 同款处理）
 : "${BUILTIN_RSYNC:=$(command -v rsync 2>/dev/null || true)}"
 [ -n "$BUILTIN_RSYNC" ] && [ -x "$BUILTIN_RSYNC" ] || BUILTIN_RSYNC=/opt/homebrew/bin/rsync

@@ -159,23 +159,18 @@ done
 rm "$MODULES/@esbuild/$PLATFORM/bin/esbuild"
 mv "$STAGE/t-node/bin/esbuild" "$MODULES/@esbuild/$PLATFORM/bin/esbuild"
 
-# The distribution's own plugin (D14): phelow.skin, from its repository (a second build input, read
-# before build.json so the build says which skin version it carries; it is copied in after the trim).
-# phelow.home（2026-12-28，首页 fork）同款：版本读出来进 build.json，拷贝在瘦身之后。
+# The distribution's own plugins (D14): the list is BUILTIN_PLUGINS in scripts/lib/builtin-plugins.sh
+# (phelow.skin since M2.7, phelow.home the home fork since 2026-12-28). Their repositories are second build
+# inputs, read before build.json so the build says which versions it carries; copied in after the trim.
 # shellcheck source=lib/builtin-plugins.sh
 . "$REPO/scripts/lib/builtin-plugins.sh"
-SKIN="${PHELOW_SKIN:-/Users/mac/code/projects/pi-roam-plugins/phelow.skin}"
-[ -d "$SKIN" ] || fail "no phelow.skin repository at $SKIN (set PHELOW_SKIN)"
-SKIN_VERSION="$(builtin_plugin_version "$SKIN")"
-HOME_PLUGIN="${PHELOW_HOME:-/Users/mac/code/projects/pi-roam-plugins/phelow.home}"
-[ -d "$HOME_PLUGIN" ] || fail "no phelow.home repository at $HOME_PLUGIN (set PHELOW_HOME)"
-HOME_VERSION="$(builtin_plugin_version "$HOME_PLUGIN")"
+PLUGINS_JSON="$(builtin_plugins_json)"
 
 # 附录 B step 7: which build this is. The checkout here has no git metadata, so the build's time
 # is the manifest's (when the pieces channel was written, UTC), not a commit's.
 COMMITTED_AT="$(TZ=UTC stat -f %Sm -t %Y-%m-%dT%H:%M:%SZ "$MANIFEST")"
-printf '{ "commit": "%s", "committedAt": "%s", "node": "%s", "plugins": { "phelow.skin": "%s", "phelow.home": "%s" } }\n' \
-	"$SHA" "$COMMITTED_AT" "$NODE_VERSION" "$SKIN_VERSION" "$HOME_VERSION" >"$OUT/build.json"
+printf '{ "commit": "%s", "committedAt": "%s", "node": "%s", "plugins": %s }\n' \
+	"$SHA" "$COMMITTED_AT" "$NODE_VERSION" "$PLUGINS_JSON" >"$OUT/build.json"
 
 # The copy's manifest: the pieces channel's, verbatim. The copy key is its sha256 (D9).
 cp "$MANIFEST" "$OUT/manifest.json"
@@ -245,19 +240,20 @@ done
 AFTER="$(du -sk "$OUT" | cut -f1)"
 log_trim "$((BEFORE / 1024)) MB -> $((AFTER / 1024)) MB"
 
-# ── 发行版自带插件（D14，M2.7）：phelow.skin 从它的仓库拷进内置插件目录。放在瘦身之后：瘦身本来
+# ── 发行版自带插件（D14，M2.7）：按清单从各自仓库拷进内置插件目录。放在瘦身之后：瘦身本来
 # 就不碰 pi-roam/plugins/ 下的东西，拷进来的原样进包（规则见 scripts/lib/builtin-plugins.sh）。
-BUILTIN="$MODULES/@earendil-works/pi-roam/plugins/phelow.skin"
-builtin_plugin_copy "$SKIN" "$BUILTIN"
-builtin_plugin_assert "$BUILTIN" "phelow.skin" "$SKIN"
-echo "assemble-payload: built-in plugin phelow.skin $SKIN_VERSION from $SKIN ($(du -sk "$BUILTIN" | cut -f1) KB)"
-
-# ── phelow.home（2026-12-28）：首页 fork，同款拷入——上游 home/onboarding 的源码已在 3c 剔除，
-# 首页由它接管。它的中文文案内联在 messages.ts 里，没有 catalogs/，拷贝规则天然兼容。
-BUILTIN="$MODULES/@earendil-works/pi-roam/plugins/phelow.home"
-builtin_plugin_copy "$HOME_PLUGIN" "$BUILTIN"
-builtin_plugin_assert "$BUILTIN" "phelow.home" "$HOME_PLUGIN"
-echo "assemble-payload: built-in plugin phelow.home $HOME_VERSION from $HOME_PLUGIN ($(du -sk "$BUILTIN" | cut -f1) KB)"
+# phelow.home 那一项：上游 home/onboarding 的源码已在 3c 剔除，首页由它接管。
+BUILTIN_SUMMARY=""
+builtin_copy_one() {
+	local name="$1" src="$2" version="$3"
+	local dst="$MODULES/@earendil-works/pi-roam/plugins/$name"
+	builtin_plugin_copy "$src" "$dst"
+	builtin_plugin_assert "$dst" "$name" "$src"
+	BUILTIN_SUMMARY+="$name $version, "
+	echo "assemble-payload: built-in plugin $name $version from $src ($(du -sk "$dst" | cut -f1) KB)"
+}
+builtin_each builtin_copy_one
+BUILTIN_SUMMARY="${BUILTIN_SUMMARY%, }"
 
 # 附录 B step 8: no link ships.
 LINKS="$(cd "$OUT" && find . -type l)"
@@ -273,4 +269,4 @@ if [ -d "$TARGET" ]; then
 fi
 mv "$OUT" "$TARGET"
 rm -rf "${TARGET}.old"
-echo "assemble-payload: $TARGET (commit $SHA, $NODE_VERSION, $SYSTEM_COUNT pi-env systems, built-in phelow.skin $SKIN_VERSION, phelow.home $HOME_VERSION)"
+echo "assemble-payload: $TARGET (commit $SHA, $NODE_VERSION, $SYSTEM_COUNT pi-env systems, built-in $BUILTIN_SUMMARY)"

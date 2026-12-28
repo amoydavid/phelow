@@ -11,9 +11,10 @@
 #                                              （plugin-manifest.ts versionOf：a shipped plugin's
 #                                              version is Pi Roam's）。
 #   builtin_plugin_assert <目标> <名字> [源目录] 断言：名字对、不占上游保留的 pi./earendil. 前缀、
-#                                              version 已去掉、plugin/server/web 三个 facet 文件在
-#                                              （源目录给了且源里声明了 worker.ts 才要求 worker.ts）、
-#                                              目录里没有符号链接
+#                                              version 已去掉、plugin.ts 在、facet 文件（server.ts /
+#                                              web.tsx / worker.ts）按源里有的逐个要求——源目录给了以源
+#                                              为准，没给就看目标；至少一个 facet（phelow.settings 是纯
+#                                              页面插件，没有 server.ts）、目录里没有符号链接
 #
 # 需要 jq 和 rsync。出错直接 exit 1（装配脚本本就 set -e，这里给明白的错因）。
 builtin_fail() {
@@ -101,14 +102,21 @@ builtin_plugin_assert() {
 	jq -e 'has("version") | not' "$dst/plugin.json" >/dev/null 2>&1 || builtin_fail "$dst/plugin.json 还带着 version（内置插件的版本算 Pi Roam 的）"
 	jq -e '.title | type == "string" and length > 0' "$dst/plugin.json" >/dev/null 2>&1 || builtin_fail "$dst/plugin.json 没有 title"
 	jq -e '.description | type == "string" and length > 0' "$dst/plugin.json" >/dev/null 2>&1 || builtin_fail "$dst/plugin.json 没有 description"
-	local must
-	for must in plugin.ts server.ts web.tsx; do
-		[ -f "$dst/$must" ] || builtin_fail "$dst 里没有 $must"
+	# plugin.ts 必有；facet 文件（server.ts / web.tsx / worker.ts）按源里有的要求——上游不声明 facet，
+	# 哪个文件在就是哪个面（phelow.settings 是纯页面插件，没有 server.ts）。源目录给了就以源为准，
+	# 没给就看目标：至少得有一个 facet 文件。
+	[ -f "$dst/plugin.ts" ] || builtin_fail "$dst 里没有 plugin.ts"
+	local have=0 src="${3:-}" must
+	for must in server.ts web.tsx worker.ts; do
+		if [ -n "$src" ]; then
+			[ -f "$src/$must" ] || continue      # 源里没有这个面，不要求
+		else
+			[ -f "$dst/$must" ] || continue      # 没给源：目标里有就算
+		fi
+		[ -f "$dst/$must" ] || builtin_fail "$dst 里没有 $must（源里声明了 $must）"
+		have=1
 	done
-	# worker.ts 只对源里声明了 worker 面的插件要求（上游 home、phelow.home 都没有 worker 面）
-	if [ $# -ge 3 ] && [ -f "$3/worker.ts" ]; then
-		[ -f "$dst/worker.ts" ] || builtin_fail "$dst 里没有 worker.ts（源里声明了 worker 面）"
-	fi
+	[ "$have" = 1 ] || builtin_fail "${src:-$dst} 里一个 facet 文件都没有（server.ts / web.tsx / worker.ts）"
 	links="$(cd "$dst" && find . -type l)"
 	[ -z "$links" ] || builtin_fail "$dst 里有符号链接（上游拒收链接出仓的插件）：
 $links"

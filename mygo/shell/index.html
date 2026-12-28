@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Phelow</title>
+		<link rel="stylesheet" href="shell.css" />
+	</head>
+	<body>
+		<main class="shell" id="shell">
+			<!-- 品牌双竖笔（wordmark 里 w 的两笔），几何同 icons/gen：18×57 r8，skewX(-16) -->
+		<svg class="mark" aria-hidden="true" viewBox="8.774 33 60.344 57" width="52" height="49">
+			<g transform="translate(24 9) skewX(-16)" fill="currentColor">
+				<rect x="8" y="24" width="18" height="57" rx="8"/>
+				<rect x="34" y="24" width="18" height="57" rx="8"/>
+			</g>
+		</svg>
+			<h1 class="name">Phelow</h1>
+
+			<!-- 启动中（§5：D3 后两步——准备启动 → 连接服务） -->
+			<section class="pane" id="pane-startup" hidden>
+				<p class="headline">正在准备启动…</p>
+				<div class="steps" id="startup-dots" aria-hidden="true">
+				<span class="dot"></span><span class="dot"></span>
+			</div>
+			<p class="detail" id="startup-step">准备启动（1/2 步）</p>
+			</section>
+
+			<!-- 失败态（§5：原因一句话 + 两个出口） -->
+			<section class="pane" id="pane-failed" hidden>
+				<p class="headline">启动没有成功</p>
+				<p class="detail" id="fail-reason"></p>
+				<div class="actions">
+					<button id="btn-retry" type="button">重试</button>
+					<button id="btn-log" type="button">打开日志</button>
+				</div>
+			</section>
+
+			<!-- 运行位置不对（D3：只读卷 / quarantine——请拖进「应用程序」） -->
+			<section class="pane" id="pane-moveneeded" hidden>
+				<p class="headline">请把 Phelow 拖进「应用程序」文件夹</p>
+				<p class="detail" id="move-reason"></p>
+				<div class="actions">
+					<button id="btn-applications" type="button">打开「应用程序」文件夹</button>
+				</div>
+			</section>
+
+			<!-- 菜单停止后的驻留页（壳窗口还在，服务已停） -->
+			<section class="pane" id="pane-stopped" hidden>
+				<p class="headline">Phelow 服务已停止</p>
+				<p class="detail">数据保留在「打开 Phelow 数据目录」里；重新打开随时可再启动。</p>
+				<div class="actions">
+					<button id="btn-start" type="button">启动 Phelow</button>
+				</div>
+			</section>
+
+			<!-- 探测期（服务已在跑时窗口很快导航进页面，一般看不到） -->
+			<section class="pane" id="pane-probe" hidden>
+				<p class="headline">正在连接服务…</p>
+			</section>
+
+			<!-- 更新下载（M4：进度条 + 百分比） -->
+			<section class="pane" id="pane-update" hidden>
+				<p class="headline">正在下载更新…</p>
+				<div class="progress" aria-hidden="true">
+					<div class="progress-fill" id="update-fill"></div>
+				</div>
+				<p class="detail" id="update-pct">0%</p>
+			</section>
+		</main>
+		<script src="shell.js"></script>
+	</body>
+</html>

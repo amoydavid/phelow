@@ -1,0 +1,16 @@
+# 构建输入与产物（都在本机，不进仓库）
+pieces/
+payload/
+.logs/
+
+# 依赖与构建产物（build-mac.sh 会重新生成）
+node_modules/
+mygo/resources/runtime/
+mygo/build/
+
+# 装配过程的临时目录（最后换入用，见 assemble-payload.sh）
+.payload-stage-*/
+feed/
+payload.old/
+
+.DS_Store

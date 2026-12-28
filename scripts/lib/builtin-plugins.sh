@@ -1,0 +1,75 @@
+#!/bin/bash
+# 发行版自带插件（docs/plan.md D14、M2.7）：拷进 payload 的内置插件目录。
+# 被 assemble-payload.sh（装配）和 sync-skin.sh（开发时同步工作区）source，拷贝规则只此一份。
+#
+#   builtin_plugin_version <源目录>            源里 plugin.json 的 version
+#   builtin_plugin_copy <源目录> <目标插件目录>  只拷运行时用得到的：plugin.json、*.ts、*.tsx、*.css、
+#                                              catalogs/（有才拷）、README.md；不拷 .git、DESIGN.*、
+#                                              CHANGELOG.md、scripts/ 和别的任何东西。目标先清空
+#                                              （同步语义）。拷贝里的 plugin.json 去掉 version：上游
+#                                              规定内置插件的版本就是 Pi Roam 的，写了会报 warning
+#                                              （plugin-manifest.ts versionOf：a shipped plugin's
+#                                              version is Pi Roam's）。
+#   builtin_plugin_assert <目标> <名字> [源目录] 断言：名字对、不占上游保留的 pi./earendil. 前缀、
+#                                              version 已去掉、plugin/server/web 三个 facet 文件在
+#                                              （源目录给了且源里声明了 worker.ts 才要求 worker.ts）、
+#                                              目录里没有符号链接
+#
+# 需要 jq 和 rsync。出错直接 exit 1（装配脚本本就 set -e，这里给明白的错因）。
+builtin_fail() {
+	echo "builtin-plugins: $*" >&2
+	exit 1
+}
+
+# rsync 在哪：PATH 里的，或 Homebrew 的，或系统自带的（装配可能在很干净的 PATH 下跑，与 jq 同款处理）
+: "${BUILTIN_RSYNC:=$(command -v rsync 2>/dev/null || true)}"
+[ -n "$BUILTIN_RSYNC" ] && [ -x "$BUILTIN_RSYNC" ] || BUILTIN_RSYNC=/opt/homebrew/bin/rsync
+[ -x "$BUILTIN_RSYNC" ] || BUILTIN_RSYNC=/usr/bin/rsync
+[ -x "$BUILTIN_RSYNC" ] || builtin_fail "找不到 rsync"
+
+builtin_plugin_version() {
+	local v
+	v="$(jq -r '.version // empty' "$1/plugin.json" 2>/dev/null)" || builtin_fail "读不了 $1/plugin.json"
+	[ -n "$v" ] || builtin_fail "$1/plugin.json 没有 version"
+	echo "$v"
+}
+
+builtin_plugin_copy() {
+	local src="$1" dst="$2" tmp
+	[ -f "$src/plugin.json" ] || builtin_fail "源里没有 plugin.json：$src"
+	mkdir -p "$dst"
+	# rsync 的规则按顺序匹配：先列要的，最后一个 exclude 把其余全挡掉；前导 / 锚在拷贝根上
+	"$BUILTIN_RSYNC" -a --delete \
+		--include='/plugin.json' \
+		--include='/*.ts' --include='/*.tsx' --include='/*.css' --include='/README.md' \
+		--include='/catalogs/' --include='/catalogs/**' \
+		--exclude='*' \
+		"$src/" "$dst/" || builtin_fail "rsync 失败：$src → $dst"
+	tmp="$(mktemp "$dst/.plugin.json.XXXXXX")"
+	jq --tab 'del(.version)' "$dst/plugin.json" >"$tmp" || { rm -f "$tmp"; builtin_fail "plugin.json 不是 JSON：$dst/plugin.json"; }
+	chmod 644 "$tmp" # mktemp 建的是 0600；包里的文件要和别的一样谁都能读（别的用户账号跑这个 app 时也读得到）
+	mv "$tmp" "$dst/plugin.json"
+}
+
+builtin_plugin_assert() {
+	local dst="$1" name="$2" got links
+	got="$(jq -r '.name // empty' "$dst/plugin.json" 2>/dev/null)" || builtin_fail "$dst/plugin.json 读不了"
+	[ "$got" = "$name" ] || builtin_fail "插件名字是 '$got'，应为 '$name'（$dst/plugin.json）"
+	case "$name" in
+	pi.* | earendil.*) builtin_fail "名字 '$name' 占了上游给内置插件保留的前缀" ;;
+	esac
+	jq -e 'has("version") | not' "$dst/plugin.json" >/dev/null 2>&1 || builtin_fail "$dst/plugin.json 还带着 version（内置插件的版本算 Pi Roam 的）"
+	jq -e '.title | type == "string" and length > 0' "$dst/plugin.json" >/dev/null 2>&1 || builtin_fail "$dst/plugin.json 没有 title"
+	jq -e '.description | type == "string" and length > 0' "$dst/plugin.json" >/dev/null 2>&1 || builtin_fail "$dst/plugin.json 没有 description"
+	local must
+	for must in plugin.ts server.ts web.tsx; do
+		[ -f "$dst/$must" ] || builtin_fail "$dst 里没有 $must"
+	done
+	# worker.ts 只对源里声明了 worker 面的插件要求（上游 home、phelow.home 都没有 worker 面）
+	if [ $# -ge 3 ] && [ -f "$3/worker.ts" ]; then
+		[ -f "$dst/worker.ts" ] || builtin_fail "$dst 里没有 worker.ts（源里声明了 worker 面）"
+	fi
+	links="$(cd "$dst" && find . -type l)"
+	[ -z "$links" ] || builtin_fail "$dst 里有符号链接（上游拒收链接出仓的插件）：
+$links"
+}

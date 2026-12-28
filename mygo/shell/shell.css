@@ -1,0 +1,170 @@
+/* Phelow 壳的非正常态封面（docs/plan.md §5 草图）。正常态没有壳 UI——整个 webview 给页面。 */
+:root {
+	color-scheme: light dark;
+	/* 背景自己画，不赌 WKWebView 的默认底色（深色模式下默认白底会白底白字） */
+	--bg: #ffffff;
+	--fg: #1c1c1e;
+	--fg-dim: #6e6e73;
+	--accent: #68ac71;
+	--btn-bg: #e9e9eb;
+	--btn-fg: #1c1c1e;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #1e1e20;
+		--fg: #f2f2f4;
+		--fg-dim: #98989d;
+		--accent: #68ac71;
+		--btn-bg: #2c2c2e;
+		--btn-fg: #f2f2f4;
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+html,
+body {
+	height: 100%;
+	margin: 0;
+}
+body {
+	font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+	color: var(--fg);
+	background: var(--bg);
+	-webkit-user-select: none;
+	user-select: none;
+	/* 隐藏标题栏（0.8.0）：封面整页可拖，按钮除外；顶上让开红绿灯。变量缺省（如浏览器里看这页）时都是 0 */
+	--app-region: drag;
+	padding-top: var(--mygo-titlebar-height, 0px);
+}
+button,
+a {
+	--app-region: no-drag;
+}
+
+.shell {
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 18px;
+	padding: 32px;
+	text-align: center;
+}
+
+.mark {
+	display: block;
+	color: var(--accent);
+}
+.name {
+	font-size: 22px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	margin: 0;
+}
+
+.pane {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	max-width: 560px;
+}
+/* `hidden` 属性会被上面的 display:flex 盖掉（作者样式 > UA 的 [hidden] 规则），必须显式压回 */
+.pane[hidden] {
+	display: none;
+}
+.headline {
+	font-size: 17px;
+	font-weight: 600;
+	letter-spacing: 0.01em;
+	margin: 8px 0 0;
+}
+.detail {
+	font-size: 13px;
+	color: var(--fg-dim);
+	margin: 0;
+	max-width: 480px;
+	overflow-wrap: anywhere;
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+/* 更新下载进度条 */
+.progress {
+	inline-size: min(320px, 70%);
+	block-size: 6px;
+	border-radius: 999px;
+	background: var(--btn-bg);
+	overflow: hidden;
+}
+.progress-fill {
+	block-size: 100%;
+	inline-size: 0%;
+	border-radius: 999px;
+	background: var(--accent);
+	transition: inline-size 0.25s ease;
+}
+
+/* 启动两步的进度点：已过 = 实心，当前 = 呼吸，未到 = 淡 */
+.steps {
+	display: flex;
+	gap: 8px;
+	justify-content: center;
+	margin-top: 2px;
+}
+.steps .dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--fg-dim);
+	opacity: 0.35;
+}
+.steps .dot.is-done {
+	background: var(--accent);
+	opacity: 1;
+}
+.steps .dot.is-current {
+	background: var(--accent);
+	opacity: 1;
+	animation: pulse 1.2s ease-in-out infinite;
+}
+
+.actions {
+	display: flex;
+	gap: 12px;
+	margin-top: 14px;
+}
+.actions button {
+	appearance: none;
+	border: none;
+	border-radius: 999px;
+	padding: 9px 24px;
+	font-size: 13px;
+	font-weight: 500;
+	background: var(--btn-bg);
+	color: var(--btn-fg);
+	cursor: pointer;
+}
+.actions button:active {
+	transform: translateY(0.5px);
+}
+.actions button:active {
+	opacity: 0.7;
+}
+
+.dot {
+	display: inline-block;
+	animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+	0%,
+	100% {
+		opacity: 0.35;
+	}
+	50% {
+		opacity: 1;
+	}
+}

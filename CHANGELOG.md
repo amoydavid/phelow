@@ -1,10 +1,15 @@
+## 仓库位置与标识符（2026-12-29，未发版）
+
+- **仓库转进组织**：壳仓库从 `amoydavid/phelow` 转到 GitHub 组织 **`phelow-works/phelow`**，更新源（`updates.github`）改指新位置；旧地址由 GitHub 自动跳转（更新检查、下载、网页、git 推拉都验过），已装的版本照常收到更新。
+- **应用标识符改为 `com.phelow.app`**（原 `dev.phelow.app`；改成所有者域名 phelow.com 的反写）。标识符一变，macOS 就把它当成另一个应用：**已装旧版的这一次自动更新会被更新器拒收**（更新包绑定标识符），要手动下载安装一次，之后恢复正常；系统可能重新询问文件夹访问权限。数据不受影响——Pi 的数据目录和壳自己的设置目录都按应用名存放，不随标识符走。
+
 ## 仓库整理（2026-12-28，未发版）
 
 为开源做准备：**移除 Electron 回退壳**（`electron/`、`src/`、根 `package.json`、`scripts/build-dmg.sh`），本仓库此后只含 mygo 发行版。Electron 时代的源码已归档到仓库外 `~/code/projects/phelow-electron-legacy.tar.gz`；历史见下方 0.2.0–0.5.1 各条与 `docs/plan.md` 的 M2/M2.5。README/LAUNCH 重写为 mygo-only，`.gitignore` 清理，`mygo/build`、`mygo/resources` 等可再生产物清出工作区（`build-mac.sh` 会重建）。
 
 # Changelog
 
-## [0.15.0] - 未发布
+## [0.15.0] - 2026-12-29
 
 **自动更新换了一种打扰方式**（0.12.0 的更新弹窗是无父窗口的应用模态框——弹出期间所有窗口都点不了，几个版本的更新日志拼一起塞进弹窗还会溢出；用户：「更新日志这么长全堆在弹窗里」）：现在后台发现只在托盘和设置里安静说一声，下载与重启都由用户挑时机，更新详情住进设置弹窗新开的「更新」节。
 

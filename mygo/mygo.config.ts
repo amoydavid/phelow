@@ -10,8 +10,10 @@
 // CHANGELOG 用 Keep a Changelog 标题（## [x.y.z] - 日期），更新器读它做 release notes。
 export default {
   name: "Phelow",
-  identifier: "dev.phelow.app",
-  version: "0.14.1",
+  // 应用标识符：所有者域名 phelow.com 的反写（2026-12-29 由 dev.phelow.app 改来；标识符一变系统就当成另一个应用、
+  // 更新器也会拒收跨标识符的包，改这一次之后不要再动）。
+  identifier: "com.phelow.app",
+  version: "0.15.0",
   out: "build",
   slug: "phelow",
   updates: {

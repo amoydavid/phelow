@@ -43,4 +43,11 @@ else
 	builtin_each sync_match
 	[ "$MATCHED" = 1 ] || fail "清单里没有 ${WANT}（清单在 scripts/lib/builtin-plugins.sh 的 BUILTIN_PLUGINS）"
 fi
+# build.json 的 plugins 版本跟着更新：它只在装配时写一次，sync 之后记录会停在装配时的版本
+# （2026-12-29 出 0.15.0 时抓到：包里的 build.json 还记着 0.6.1 / 0.4.1）。
+if [ -f "$PAYLOAD/build.json" ] && command -v jq >/dev/null 2>&1; then
+	PLUGINS_JSON="$(builtin_plugins_json)"
+	jq --argjson p "$PLUGINS_JSON" '.plugins = $p' "$PAYLOAD/build.json" > "$PAYLOAD/build.json.tmp" && mv "$PAYLOAD/build.json.tmp" "$PAYLOAD/build.json"
+fi
+
 echo "sync-plugin: 在 Pi 里 Apply（或重启）生效"

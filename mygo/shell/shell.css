@@ -92,22 +92,6 @@ a {
 	user-select: text;
 }
 
-/* 更新下载进度条 */
-.progress {
-	inline-size: min(320px, 70%);
-	block-size: 6px;
-	border-radius: 999px;
-	background: var(--btn-bg);
-	overflow: hidden;
-}
-.progress-fill {
-	block-size: 100%;
-	inline-size: 0%;
-	border-radius: 999px;
-	background: var(--accent);
-	transition: inline-size 0.25s ease;
-}
-
 /* 启动两步的进度点：已过 = 实心，当前 = 呼吸，未到 = 淡 */
 .steps {
 	display: flex;

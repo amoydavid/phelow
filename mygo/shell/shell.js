@@ -9,7 +9,7 @@
 //   phelow-action://open_applications  开「应用程序」文件夹（运行位置不对时的出口）
 "use strict";
 
-const panes = ["startup", "failed", "stopped", "probe", "moveneeded", "update"];
+const panes = ["startup", "failed", "stopped", "probe", "moveneeded"];
 
 function show(kind) {
 	for (const k of panes) {
@@ -61,16 +61,6 @@ window.__phelowSetState = function (kind, payload) {
 				payload.reason === "quarantine"
 					? "系统对这个位置的 app 还没放行；把它拖进「应用程序」文件夹后再打开。"
 					: "Phelow 正在从只读位置运行，就地启动不了；把它拖进「应用程序」文件夹后再打开。";
-			break;
-		case "update":
-			show("update");
-			{
-				const pct = Math.max(0, Math.min(100, Math.round((payload.pct || 0) * 100)));
-				const fill = document.getElementById("update-fill");
-				if (fill) fill.style.width = pct + "%";
-				const label = document.getElementById("update-pct");
-				if (label) label.textContent = pct + "%";
-			}
 			break;
 		default:
 			break;

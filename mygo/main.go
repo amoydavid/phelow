@@ -215,6 +215,9 @@ func createWindow() {
 		if active {
 			applyShellState() // 页面晚于状态加载时（冷启动竞态）补上此刻该有的状态
 		}
+		// 更新状态补推（D22）：Pi 页（或封面）加载完成时补一次当前状态——封面页没有监听者，
+		// Eval 无害；皮肤按 phelow:update 事件画更新 UI
+		updateSvcOrDefault().pushCurrent("")
 	})
 	page.OnDidFailLoad(func(err *mygo.LoadError) {
 		log(fmt.Sprintf("page load FAILED %d %s: %s", err.Code, err.Description, err.URL))
@@ -855,8 +858,8 @@ func buildTrayMenu() *mygo.Menu {
 		{Label: "开机时启动", Type: mygo.MenuItemCheckbox, Checked: loginItemOn(),
 			Click: func(item *mygo.MenuItem, _ *mygo.Window) { go setLoginItem(item.Checked) }},
 		mygo.Separator(),
-		updateMenuItem(),
-		{Label: "检查更新…", Click: func(*mygo.MenuItem, *mygo.Window) { go checkForUpdates(true) }},
+		buildUpdateMenuItem(),
+		{Label: "检查更新…", Click: func(*mygo.MenuItem, *mygo.Window) { go updateCheckFromTray() }},
 		mygo.Separator(),
 		{Label: "退出 Phelow…", Click: func(*mygo.MenuItem, *mygo.Window) { go requestQuit() }},
 	})
@@ -870,7 +873,7 @@ func updateTray() {
 	if err := tray.SetIconSize(trayIcon(running), true, 16, 16); err != nil {
 		log("tray update failed: " + err.Error())
 	}
-	tray.SetToolTip(trayTooltip(currentServiceState()))
+	tray.SetToolTip(fullTrayTooltip(currentServiceState()))
 }
 
 // trayShow 认托盘左键：显示窗口；服务停了先走 boot（它拉服务、进页面、掀窗）。
@@ -1287,6 +1290,19 @@ func handleControlConn(conn net.Conn) {
 
 func handleControl(line string) string {
 	log("control: " + line)
+	// update-prefs <json>：带参数的更新偏好（其余更新命令在下面的 switch 里）
+	if rest, ok := strings.CutPrefix(line, "update-prefs "); ok {
+		var p UpdatePrefs
+		if err := json.Unmarshal([]byte(rest), &p); err != nil {
+			return "err " + err.Error()
+		}
+		st, err := updateSvcOrDefault().setPrefs(p)
+		if err != nil {
+			return "err " + err.Error()
+		}
+		info, _ := json.Marshal(st)
+		return "ok " + string(info)
+	}
 	switch line {
 	case "focus-pi":
 		revealWindow()
@@ -1351,7 +1367,7 @@ func handleControl(line string) string {
 		mu.Unlock()
 		info, _ := json.Marshal(map[string]any{
 			"trayExists": tray != nil,
-			"tooltip":    trayTooltip(st),
+			"tooltip":    fullTrayTooltip(st),
 			"service":    st,
 			"knownPort":  knownPort,
 			"winVisible": win != nil && !win.IsDestroyed() && win.IsVisible(),
@@ -1394,28 +1410,27 @@ func handleControl(line string) string {
 		s, _ := json.Marshal(v)
 		return "ok " + string(s)
 	case "update-status":
-		up := updateReady.Load()
-		info, _ := json.Marshal(map[string]any{
-			"enabled": updaterAvailable(),
-			"version": appVersion(),
-			"ready":   up != nil,
-			"readyV": func() string {
-				if up := updateReady.Load(); up != nil {
-					return up.Version
-				}
-				return ""
-			}(),
-		})
+		info, _ := json.Marshal(updateSvcOrDefault().Status())
 		return "ok " + string(info)
 	case "update-check":
-		go checkForUpdates(false)
-		return "ok checking"
+		// 发起一次用户主动的检查（结果经 phelow:update 事件与 update-status 送达）
+		s, _ := updateSvcOrDefault().requestCheck()
+		return "ok " + s
 	case "update-install":
-		if updateReady.Load() == nil {
-			return "err no update ready (先 update-check)"
+		// 只下载不重启（D22：安装与重启分离；重启走 update-relaunch）
+		s, err := updateSvcOrDefault().requestDownload()
+		if err != nil {
+			return "err " + err.Error()
 		}
-		go installUpdate()
-		return "ok installing"
+		return "ok " + s
+	case "update-relaunch":
+		if err := updateSvcOrDefault().relaunch(); err != nil {
+			return "err " + err.Error()
+		}
+		return "ok"
+	case "update-skip":
+		info, _ := json.Marshal(updateSvcOrDefault().skip())
+		return "ok " + string(info)
 	case "state":
 		var piURL string
 		if win != nil && !win.IsDestroyed() {

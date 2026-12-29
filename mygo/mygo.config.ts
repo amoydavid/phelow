@@ -17,7 +17,7 @@ export default {
   updates: {
     publicKey: "MxJ6lIARECJb4rTwjw/1Id1NGc3SovFjzQeVy4VtFdo=",
     privateKey: "~/Library/Application Support/mygo/update-keys/mygo-update.key",
-    github: "amoydavid/phelow",
+    github: "phelow-works/phelow",
     changelog: "../CHANGELOG.md",
     deltas: 3,
   },

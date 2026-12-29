@@ -97,7 +97,7 @@ PI_NAME=<名> HOME=<home> scripts/phelow.sh start|stop|status|link
 
 ## 5. 发布与自动更新
 
-一次性：`gh auth login`（GitHub CLI 授权）+ `gh repo edit amoydavid/phelow --visibility public`（更新检查与开源都需要公开仓库，确认后执行）。
+一次性：`gh auth login`（GitHub CLI 授权）+ `gh repo edit phelow-works/phelow --visibility public`（更新检查与开源都需要公开仓库，确认后执行；仓库 2026-12-29 从 amoydavid/phelow 转进组织，旧地址由 GitHub 自动跳转）。
 
 每个版本：
 

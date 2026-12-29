@@ -14,8 +14,25 @@ BUILD="${PHELOW_BUILD_DIR:-$REPO/mygo/build/darwin-arm64}"
 [ -f "$BUILD/phelow-$VERSION-darwin-arm64.tar.gz" ] || { echo "publish-release: $BUILD 里没有 phelow-$VERSION-darwin-arm64.tar.gz（先出包，或设 PHELOW_BUILD_DIR）" >&2; exit 1; }
 TAG="v$VERSION"
 NOTES="$(mktemp)"; trap 'rm -f "$NOTES"' EXIT
-awk -v pat="^## \\[$VERSION\\]" 'index($0, "## [") && $0 ~ pat {on=1; next} /^## \[/ && on {exit} on {print}' \
-	"$REPO/CHANGELOG.md" > "$NOTES"
+# CHANGELOG.md 的 `## [x.y.z]` 节正文（到下一个 `## [` 为止）。
+# 别用 awk -v pat="^## \\[$VERSION\\]"：BSD awk 的 -v 会把 \\[ 的反斜杠吃掉，pat 变
+# 字符类、永远匹配不到（2026-12-29 发现 0.15.1/0.15.2 的 Release 正文是空的）；用 python 按
+# 字面前缀找，稳。
+python3 - "$REPO/CHANGELOG.md" "$VERSION" > "$NOTES" <<'PYNOTES'
+import sys
+text = open(sys.argv[1], encoding="utf-8").read()
+head = "## [" + sys.argv[2] + "]"
+start = text.find(head)
+if start < 0:
+    sys.exit(0)
+body = text[start:]
+nl = body.find("\n")
+body = body[nl + 1:] if nl >= 0 else ""
+nxt = body.find("\n## [")
+if nxt >= 0:
+    body = body[:nxt]
+sys.stdout.write(body.strip("\n") + "\n")
+PYNOTES
 # 增量包：mygo 产出的更新清单把「从 0.12.0/0.13.0/0.14.0 升上来」的 delta 指向本 release 的下载地址，资产名
 # 要和清单一致。0.12.0–0.14.0 的 release 都没传它们，更新器只能退回整包（2026-12-29 补上）。
 DELTAS=()

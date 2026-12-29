@@ -13,7 +13,7 @@ export default {
   // 应用标识符：所有者域名 phelow.com 的反写（2026-12-29 由 dev.phelow.app 改来；标识符一变系统就当成另一个应用、
   // 更新器也会拒收跨标识符的包，改这一次之后不要再动）。
   identifier: "com.phelow.app",
-  version: "0.15.1",
+  version: "0.15.2",
   out: "build",
   slug: "phelow",
   updates: {

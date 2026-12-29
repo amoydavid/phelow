@@ -1,3 +1,7 @@
+## [0.15.9] - 2026-12-29
+
+**找回被瘦身砍掉的官方指南文档**（0.15.5–0.15.8 的包里缺失；2026-12-29 用户指出 `pi:pi-roam` / `pi:writing-plugins` 读不到，核实属实）：0.15.x 的 DMG 瘦身把运行时 node_modules 下所有 `docs/` 目录和 `*.md` 一并删了，连带砍掉了 Pi Roam 运行时真正会读的两样——docs 插件供给代理的 `pi:<topic>` 官方指南（`pi:pi-roam`、`pi:writing-plugins`、`pi:target-api` 等 14 篇，按包根 `docs/<topic>.md` 读，读不到就当没有）和 `pi plugin new` 脚手架的模板（`docs/recipes/rc-counter/`）。装配瘦身现在把 `@earendil-works/pi-roam/docs/` 整目录列入保护（约 2.5MB），其余依赖包的 docs/README 照旧砍；装配断言加了对四篇代表文件的检查。payload 332→334MB。
+
 ## 仓库位置与标识符（2026-12-29，未发版）
 
 - **仓库转进组织**：壳仓库从 `amoydavid/phelow` 转到 GitHub 组织 **`phelow-works/phelow`**，更新源（`updates.github`）改指新位置；旧地址由 GitHub 自动跳转（更新检查、下载、网页、git 推拉都验过），已装的版本照常收到更新。

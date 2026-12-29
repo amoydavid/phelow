@@ -325,6 +325,8 @@ Phelow.app (mygo；壳常驻，托盘是它的家)
 
 **M2.5 瘦身（2026-12-27，用户要 DMG 小）**：`assemble-payload.sh` 装配后新增瘦身步骤，payload 501MB → 331MB，DMG 473MB → 356MB。砍：非 `$PLATFORM` 的 daemon（`pi-env` 的 `localDaemon()` 按 `process.arch` 取；`deployDaemon` 给 SSH 远程机器用——砍了别的系统，连非 arm64 机器时部署会失败，有意取舍）、`*.d.ts` / `*.map`、docs/test/examples/`*.md`。**不砍任何 `src/`**：第一次砍了 `pi-roam/src` 启动就炸（`src/web/public/` 是运行时 readFile 读的网页资源），所有包的 src/ 合计才 14MB。不砍 `pi-roam/plugins/` 的 .ts（内置插件源码，esbuild `tsconfigRaw:"{}"` 现场编译，不查类型）。装配脚本加了断言：`plugins/` 的 .ts 数量 >100、`src/web/public` 在、`dist/src/api/v1/index.js` 在。验证：临时 HOME 起 Pi + 浏览器打开首页和编程应用（全部内置插件加载）正常；从 DMG 拷出的 .app 裸 PATH 启动 1.8 秒进页面。
 
+> **2026-12-29 修正（与上述计划不同处）**：`docs/` 一刀切砍漏了两样运行时读者——shipped-docs 按包根 `docs/<topic>.md` 供 `pi:<topic>` 官方指南 14 篇（docs 插件，读不到就当没有），scaffold（`pi plugin new`）按 `docs/recipes/rc-counter/` 读模板。`@earendil-works/pi-roam/docs/` 现已加进保护名单（约 2.5MB，连同 recipes），`.md` 删除规则同步放行；装配断言核对 `docs/pi-roam.md`、`writing-plugins.md`、`target-api.md`、`recipes/rc-counter/plugin.ts` 四篇。其余依赖包的 docs/README 无运行时读者，照旧砍。payload 332→334MB。
+
 ### M2.6 mygo 完整版（2026-12-27，用户定 mygo 为后续框架）
 
 **起因**：用户要求用 mygo 做对照壳。最小壳（`mygo/main.go` 早期版本：窗口直连真 Pi + 托盘）用户亲手验证点击一下就中——mygo 同样用 WKWebView，证明 Tauri 的点两下根因在 Tauri 不在 WebKit（之前判断错了）。用户随后定案「使用 mygo 作为后续框架」。

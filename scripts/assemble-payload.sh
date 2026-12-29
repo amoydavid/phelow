@@ -198,15 +198,19 @@ log_trim "*.d.ts / *.map"
 # 3) docs / test / examples / *.md。**不碰任何 src/**——第一次砍了 pi-roam/src，启动就炸：
 #    上游把网页静态资源放在 src/web/public/（运行时 readFile 读 manifest），"src = 源码"这个假设不成立。
 #    所有包的 src/ 合计才 14MB，不值得为它冒险。pi-roam/plugins/ 下也一个不碰（内置插件源码，现场编译；
-#    唯一例外见 3c 的显式剔除）。
+#    唯一例外见 3c 的显式剔除）。**pi-roam/docs/ 也不碰**（2026-12-29，找回 M2.5 砍漏的两样运行时读者）：
+#    shipped-docs 按包根 docs/<topic>.md 供 docs 插件的 `pi:<topic>` 官方指南（pi:pi-roam、
+#    pi:writing-plugins 等 14 篇），scaffold（pi plugin new）按 docs/recipes/rc-counter/ 读模板。
+#    整目录约 3MB，不逐篇挑。
 while IFS= read -r -d '' dir; do
 	case "$dir" in
 	*@earendil-works/pi-roam/plugins/*) continue ;;
+	*@earendil-works/pi-roam/docs | *@earendil-works/pi-roam/docs/*) continue ;;
 	esac
 	rm -rf "$dir"
 done < <(find "$OUT/pi-roam/node_modules" -type d \( -name docs -o -name test -o -name tests -o -name examples -o -name example -o -name benchmark -o -name bench \) -print0)
-find "$OUT/pi-roam/node_modules" -type f \( -iname '*.md' -o -name 'CHANGELOG*' \) -not -path "*/pi-roam/plugins/*" -delete
-log_trim "docs/ test/ *.md (src/ and pi-roam/plugins/ untouched)"
+find "$OUT/pi-roam/node_modules" -type f \( -iname '*.md' -o -name 'CHANGELOG*' \) -not -path "*/pi-roam/plugins/*" -not -path "*/pi-roam/docs/*" -delete
+log_trim "docs/ test/ *.md (src/, pi-roam/plugins/, pi-roam/docs/ untouched)"
 
 # 3c) 剔除上游 home 与 onboarding 的插件源码（2026-12-28，phelow.home 接管首页；决策见
 #     pi-roam-plugins/phelow.home/plan.md D4/D6）。**只删 plugins/ 下的源码，dist/ 的编译契约必须留**：
@@ -227,10 +231,14 @@ for must in \
 	[ -f "$must" ] || fail "dist contract missing: $must (translations imports it)"
 done
 
-# 3b) 断言保护对象还在：内置插件源码、pi-roam 的 src/（含网页静态资源）、dist/src 的编译输出
+# 3b) 断言保护对象还在：内置插件源码、pi-roam 的 src/（含网页静态资源）、dist/src 的编译输出、
+#     pi-roam 的 docs/（`pi:<topic>` 官方文档与 scaffold 模板，运行时读）
 [ -d "$MODULES/@earendil-works/pi-roam/plugins" ] || fail "trim dropped pi-roam/plugins"
 PLUGIN_TS_COUNT="$(find "$MODULES/@earendil-works/pi-roam/plugins" -name '*.ts' -not -name '*.d.ts' | wc -l | tr -d ' ')"
 [ "$PLUGIN_TS_COUNT" -gt 100 ] || fail "pi-roam/plugins lost its .ts sources ($PLUGIN_TS_COUNT left)"
+for must in docs/pi-roam.md docs/writing-plugins.md docs/target-api.md docs/recipes/rc-counter/plugin.ts; do
+	[ -f "$MODULES/@earendil-works/pi-roam/$must" ] || fail "trim dropped pi-roam/$must (the pi:<topic> shipped docs and the scaffold recipe live in pi-roam/docs/)"
+done
 [ -d "$MODULES/@earendil-works/pi-roam/src/web/public" ] || fail "trim dropped pi-roam/src/web/public (web assets read at runtime)"
 [ -f "$MODULES/@earendil-works/pi-roam/dist/src/api/v1/index.js" ] || fail "trim dropped dist/src (compiled output)"
 

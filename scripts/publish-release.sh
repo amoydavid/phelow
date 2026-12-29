@@ -28,7 +28,9 @@ if start < 0:
 body = text[start:]
 nl = body.find("\n")
 body = body[nl + 1:] if nl >= 0 else ""
-nxt = body.find("\n## [")
+# 节止于下一个 `## ` 标题——不只 `## [`：CHANGELOG 顶部的「未发版」小节标题不带版本括号，
+# 只认 `[` 会把它们整段带进 Release 正文（0.15.9 实际发生，发布后手工修剪过一次）。
+nxt = body.find("\n## ")
 if nxt >= 0:
     body = body[:nxt]
 sys.stdout.write(body.strip("\n") + "\n")

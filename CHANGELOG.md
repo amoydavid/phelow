@@ -9,6 +9,31 @@
 
 # Changelog
 
+## [0.15.7] - 2026-12-29
+
+**界面字号基准降为 14px**（用户 2026-12-29 在对比了 ZCode 对话区字体方案后：「我需要改为14px基准。这个才更舒服。」）：皮肤 phelow.skin 0.9.0 把整个字阶从上游的 16px 下移一档，全在令牌上改——回答、气泡、输入框等正文 14px（行盒 20px，与参照应用同节奏）、标签说明等次要字 13px、时间计数 12px 不变、对话里的代码块和行内代码 12px（路径/@/按键芯片 14px）；回答栏最大宽从 768px 收到 600px，一行约 43 个汉字；标题 24/21/18、字重三档不变。侧栏头部动作行保持 14px（比 13px 的列表行大半档）。
+
+## [0.15.6] - 2026-12-29
+
+**红绿灯上移一点；home 顶栏和 coding 头部统一 40px**（用户 2026-12-29：「红绿灯能移一下，往上移一点。因为现在的这个红绿灯在 coding 和在 home 下的展示并不统一。home 的顶栏我希望高度和 coding 的头部统一」）：壳窗口设 `mygo.WindowOptions.TitleBarHeight: 40`——mygo 把红绿灯在 40px 顶栏里纵向居中（比 AppKit hiddenInset 默认高几 pt，中线和 32px 按钮/标志同一条 y=20）并注入 `--mygo-titlebar-height: 40px`。皮肤 phelow.skin 0.8.1 的 `--phelow-header-height` 读它（全屏 floor 40）：home 等整页视图的顶栏高度（连同覆盖 frame.module.css 的 min-block-size 44）与 coding 侧栏头部顶垫都改成这个值，顶栏家徽/账户名、所有应用入口和红绿灯共一条中线；浏览器保持原样。
+
+## [0.15.5] - 2026-12-29
+
+**编码侧栏右上角加所有应用的入口**（皮肤 phelow.skin 0.8.0）：新建上方的顶带最右端（红绿灯同一条带）多了一枚「所有应用」图标按钮，点开列出所有在列应用（当前应用打勾），选一个就切过去并带上当前页面的目标。壳里入口贴近侧栏右上角、在滚动区之外；浏览器与手机抽屉里它是 New 下面的普通图标行。实现走 coding 的 `CodingRailSections` header 节 + 上游 `Menu`。
+
+## [0.15.4] - 2026-12-29
+
+**修复 0.15.3 首页插件在页面加载时报错**（phelow.home 0.2.0 修正）：
+
+- `home` 插件曾把上游 home 与 Phelow 的翻译目录分两次交给 `Translations` 注册表，页面报
+  `registry chord.translations is contributed to twice`、整块插件加载失败现已合成一次 contribution。
+- 同时去掉与内置 translations 抢同一 `PluginTexts` key 的覆盖（它报 `registry_conflict`）：插件页中文标题/描述沿用内置条目。
+- 新增真实 Chrome 页面冒烟测试（`npm run test:page`，`test/page-load.test.ts`）：web facet 加载、首页 hero 画出、页面与服务器无报错。
+
+## [0.15.3] - 2026-12-29
+
+**首页插件恢复上游 `pi.home` 身份**（phelow.home 0.2.0）：很多第三方插件依赖 `pi.home`——清单里 `requires: ["pi.home"]`、import `/v1/home` 或 `/v1/web/home` 的 `HomeApp`/组件 token/`HomeParts`、报 `homePart` 磁贴。0.1.x 把插件改名叫 `phelow.home` 后这些全断了：依赖它的插件无法启用，磁贴挂不上，存量默认应用 `pi.home.app` 也对不上。现在 `phelow.home` 以 `pi.home` 身份顶替上游 home（装进 `plugins/home`，manifest 名 `pi.home`，app id `pi.home.app`），第三方无需改动；默认应用不用重选。Phelow 自己的文案移到 `pi.home.phelow` 命名空间，插件页中文标题/描述仍保持「首页」与 Phelow 口径；页面契约补回 `BuildingLogo` token（11 个组件 token 与上游齐平）。发行版内置清单支持替换项（`phelow.home=PHELOW_HOME:home:pi.home`）。
+
 ## [0.15.2] - 2026-12-29
 
 **更新后的那次重启会把后台服务一起换成新核心**（用户 2026-12-29：「是的，更新后要启用新核心」）：皮肤、设置这些插件和核心都是 Pi 服务启动时加载的——0.15.0→0.15.1 更新后壳已是新版，可跑着的 Pi 还是旧进程，新皮肤要手动停一次服务才看得到。现在更新装好后进入「等重启」时壳就记一个标记（`mygo/update-restart`），下次壳启动先把旧服务停掉，再用新运行时重新拉起（你点「重启以完成更新」或自己退出重开都算）；「更新」节 ready 下的提示也改成「会同时重启后台服务，正在进行的对话会中断」（设置插件 0.5.2）。**从 0.15.2 起生效——升到这一版时旧版还没有这个标记，仍需手动停一次服务；之后再更新就不用了。**

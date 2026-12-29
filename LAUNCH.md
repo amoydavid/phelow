@@ -75,7 +75,7 @@ scripts/sync-plugin.sh --all          # 清单里全部内置插件一次同步
 # 然后在 Pi 里 Apply（或重启）生效
 ```
 
-内置插件的**清单只有一处**：`scripts/lib/builtin-plugins.sh` 的 `BUILTIN_PLUGINS`（`phelow.skin`、`phelow.home`、`phelow.settings`）。装配（`assemble-payload.sh`）、同步（`sync-plugin.sh`）、发版（`release.sh`）、`build.json` 的版本记录全按它走——**加一个内置插件只需在那里加一行**，仓库默认在 `~/code/projects/pi-roam-plugins/<名字>`（`PHELOW_SKIN` / `PHELOW_HOME` 等环境变量可指）。旧的 `sync-skin.sh` / `sync-home.sh` 还在，是 `sync-plugin.sh` 的薄壳。
+内置插件的**清单只有一处**：`scripts/lib/builtin-plugins.sh` 的 `BUILTIN_PLUGINS`（`phelow.skin`、`phelow.home`、`phelow.settings`）。装配（`assemble-payload.sh`）、同步（`sync-plugin.sh`）、发版（`release.sh`）、`build.json` 的版本记录全按它走——**加一个内置插件只需在那里加一行**，仓库默认在 `~/code/projects/pi-roam-plugins/<名字>`（`PHELOW_SKIN` / `PHELOW_HOME` 等环境变量可指）。`phelow.home` 那一行带后缀 `:home:pi.home`：它顶替上游的 home 插件，manifest 名沿用上游保留的 `pi.home`、进 `plugins/home`（不带后缀时目录与清单名都等于仓库名）。旧的 `sync-skin.sh` / `sync-home.sh` 还在，是 `sync-plugin.sh` 的薄壳。
 
 皮肤的版本看 `payload/build.json` 的 `plugins`（包内 `plugin.json` 不带 version：上游规定内置插件的版本算 Pi Roam 的）。
 

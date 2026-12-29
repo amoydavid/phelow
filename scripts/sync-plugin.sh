@@ -21,12 +21,13 @@ REPO="$(cd "$(dirname "$0")/.." && pwd -P)"
 PAYLOAD="${PHELOW_PAYLOAD:-$REPO/payload}"
 
 sync_one() {
-	local name="$1" src="$2" version="$3"
-	local dst="$PAYLOAD/pi-roam/node_modules/@earendil-works/pi-roam/plugins/$name"
-	[ -d "$dst" ] || fail "${dst} 不在：payload 里还没有内置的 ${name}，先跑 scripts/assemble-payload.sh"
+	local name="$1" src="$2" version="$3" folder="$4" manifest="$5" allow_reserved=""
+	local dst="$PAYLOAD/pi-roam/node_modules/@earendil-works/pi-roam/plugins/$folder"
+	[ -d "$dst" ] || fail "${dst} 不在：payload 里还没有内置的 ${name}（目标目录 ${folder}），先跑 scripts/assemble-payload.sh"
+	[ "$manifest" = "$name" ] || allow_reserved=yes
 	builtin_plugin_copy "$src" "$dst"
-	builtin_plugin_assert "$dst" "$name" "$src"
-	echo "sync-plugin: ${name} ${version} → ${dst}"
+	builtin_plugin_assert "$dst" "$manifest" "$src" "$allow_reserved"
+	echo "sync-plugin: ${name} ${version} → ${dst}（manifest ${manifest}）"
 }
 
 sync_match() {

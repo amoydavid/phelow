@@ -196,6 +196,13 @@ func createWindow() {
 		//     （mygo 只给壳窗口注入这些变量，浏览器里没有，皮肤 CSS 的回退值都是 0，不受影响）；
 		//   - 壳封面：shell.css 同一套。
 		TitleBarStyle: mygo.TitleBarHiddenInset,
+		// 顶栏统一高度 40px（2026-12-29，用户：「红绿灯能移一下，往上移一点。因为现在的这个红绿灯在
+		// coding 和在 home 下的展示并不统一。home 的顶栏我希望高度和 coding 的头部统一」）。mygo 的
+		// TitleBarHeight 把红绿灯在这 40px 里纵向居中（顶边 (40 − 按钮高)/2，比 AppKit hiddenInset 的
+		// 顶边高几 pt，中线和 32px 的按钮/标志同一条 y=20）；mygo 注入 --mygo-titlebar-height: 40px
+		// （controls-bottom 随之约为 (40 + 按钮高)/2）。皮肤的 home 顶栏与 coding 侧栏头部都改读这个
+		// 高度（--phelow-header-height），两边头部同高、内容共一条中线。
+		TitleBarHeight: 40,
 		// 生产构建里 loopback 的 Pi 页面默认是**不可信页面**（mygo 的信任判定只给开发版放行
 		// localhost；window.go isTrusted），`window.mygo.call` 全被拒——0.10.0 的「选择」回退
 		// 页面内浏览器即此因（开发版 go run 永远 trusted，所以本地验不出来）。绑定的服务面

@@ -10,11 +10,13 @@
 #                                              规定内置插件的版本就是 Pi Roam 的，写了会报 warning
 #                                              （plugin-manifest.ts versionOf：a shipped plugin's
 #                                              version is Pi Roam's）。
-#   builtin_plugin_assert <目标> <名字> [源目录] 断言：名字对、不占上游保留的 pi./earendil. 前缀、
-#                                              version 已去掉、plugin.ts 在、facet 文件（server.ts /
-#                                              web.tsx / worker.ts）按源里有的逐个要求——源目录给了以源
-#                                              为准，没给就看目标；至少一个 facet（phelow.settings 是纯
-#                                              页面插件，没有 server.ts）、目录里没有符号链接
+#   builtin_plugin_assert <目标> <名字> [源目录] [allow-reserved]  断言：名字对、不占上游保留的
+#                                              pi./earendil. 前缀（第四参数非空时放行：顶替上游内置插件
+#                                              的那一个）、version 已去掉、plugin.ts 在、facet 文件
+#                                              （server.ts / web.tsx / worker.ts）按源里有的逐个要求——
+#                                              源目录给了以源为准，没给就看目标；至少一个 facet
+#                                              （phelow.settings 是纯页面插件，没有 server.ts）、目录里没有
+#                                              符号链接
 #
 # 需要 jq 和 rsync。出错直接 exit 1（装配脚本本就 set -e，这里给明白的错因）。
 builtin_fail() {
@@ -23,36 +25,50 @@ builtin_fail() {
 }
 
 # ── 发行版自带插件清单（单一事实源，2026-12-28 泛化）─────────────────────────────────────────
-# 每项 `名字=环境变量名`：源目录默认 ~/code/projects/pi-roam-plugins/<名字>，环境变量可改。
+# 每项 `仓库名=环境变量名`：源目录默认 ~/code/projects/pi-roam-plugins/<仓库名>，环境变量可改。
+# 顶替上游内置插件的一项在后面加 `:目标目录:清单名`（目标目录是 payload 的 plugins/ 下的文件夹，
+# 清单名是它的 plugin.json 的 name）：phelow.home 顶替上游 pi.home（2026-12-29 方法 A，第三方插件
+# 依赖 pi.home 的身份与契约，所以沿用上游插件名与目录，见 phelow.home/plan.md）。
 # 加一个内置插件 = 这里加一行；assemble-payload.sh（装配）、sync-plugin.sh（开发时同步）、
 # build.json（版本记录）都按这张清单走，不用再改它们。
 #   phelow.skin     皮肤（D14，M2.7）
-#   phelow.home     首页 fork（2026-12-28，接管上游 home+onboarding）
+#   phelow.home     首页 fork（2026-12-28；顶替上游 home，manifest 名用上游的 pi.home）
 #   phelow.settings Phelow 设置弹窗（phelow.settings/plan.md，0.4.0 起进包）
 BUILTIN_PLUGINS=(
 	"phelow.skin=PHELOW_SKIN"
-	"phelow.home=PHELOW_HOME"
+	"phelow.home=PHELOW_HOME:home:pi.home"
 	"phelow.settings=PHELOW_SETTINGS"
 )
 
-# 清单里每一项依次回调：$1=名字 $2=源目录（存在已校验）$3=版本
+# 清单里每一项依次回调：$1=仓库名 $2=源目录（存在已校验）$3=版本 $4=payload 目标目录 $5=manifest 名字
+# （普通插件 $4、$5 都等于仓库名；顶替上游内置插件的一项不同）
 builtin_each() {
-	local entry name envvar src
+	local entry name spec envvar src folder manifest
 	for entry in "${BUILTIN_PLUGINS[@]}"; do
 		name="${entry%%=*}"
-		envvar="${entry#*=}"
+		spec="${entry#*=}"
+		envvar="${spec%%:*}"
+		if [ "$spec" = "$envvar" ]; then
+			folder="$name"
+			manifest="$name"
+		else
+			folder="${spec#*:}"
+			folder="${folder%%:*}"
+			manifest="${spec##*:}"
+		fi
 		src="${!envvar:-/Users/mac/code/projects/pi-roam-plugins/$name}"
 		[ -d "$src" ] || builtin_fail "no $name repository at $src (set $envvar)"
-		"$1" "$name" "$src" "$(builtin_plugin_version "$src")"
+		"$1" "$name" "$src" "$(builtin_plugin_version "$src")" "$folder" "$manifest"
 	done
 }
 
-# build.json 的 plugins 对象（JSON 片段），按清单生成：{"phelow.skin":"0.5.1","phelow.home":"0.1.1"}
+# build.json 的 plugins 对象（JSON 片段），按清单生成：{"phelow.skin":"0.5.1","phelow.home":"0.2.0"}
 builtin_plugins_json() {
-	local entry name envvar src out="" first=1
+	local entry name spec envvar src out="" first=1
 	for entry in "${BUILTIN_PLUGINS[@]}"; do
 		name="${entry%%=*}"
-		envvar="${entry#*=}"
+		spec="${entry#*=}"
+		envvar="${spec%%:*}"
 		src="${!envvar:-/Users/mac/code/projects/pi-roam-plugins/$name}"
 		[ -d "$src" ] || builtin_fail "no $name repository at $src (set $envvar)"
 		[ $first -eq 1 ] || out+=", "
@@ -93,12 +109,14 @@ builtin_plugin_copy() {
 }
 
 builtin_plugin_assert() {
-	local dst="$1" name="$2" got links
+	local dst="$1" name="$2" got links allow_reserved="${4:-}"
 	got="$(jq -r '.name // empty' "$dst/plugin.json" 2>/dev/null)" || builtin_fail "$dst/plugin.json 读不了"
 	[ "$got" = "$name" ] || builtin_fail "插件名字是 '$got'，应为 '$name'（$dst/plugin.json）"
-	case "$name" in
-	pi.* | earendil.*) builtin_fail "名字 '$name' 占了上游给内置插件保留的前缀" ;;
-	esac
+	if [ -z "$allow_reserved" ]; then
+		case "$name" in
+		pi.* | earendil.*) builtin_fail "名字 '$name' 占了上游给内置插件保留的前缀（顶替上游插件的那一项须显式放行）" ;;
+		esac
+	fi
 	jq -e 'has("version") | not' "$dst/plugin.json" >/dev/null 2>&1 || builtin_fail "$dst/plugin.json 还带着 version（内置插件的版本算 Pi Roam 的）"
 	jq -e '.title | type == "string" and length > 0' "$dst/plugin.json" >/dev/null 2>&1 || builtin_fail "$dst/plugin.json 没有 title"
 	jq -e '.description | type == "string" and length > 0' "$dst/plugin.json" >/dev/null 2>&1 || builtin_fail "$dst/plugin.json 没有 description"

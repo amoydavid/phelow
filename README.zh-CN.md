@@ -55,7 +55,7 @@ Phelow.app 是一个小 Go 壳（用 [mygo](https://github.com/egoist/mygo) 构�
 
 壳管的是名叫 `phelow` 的这个 Pi，每 10 秒探一次端口；托盘图标跟着变（实心点 = 在跑，空心点 = 停了），外部 `stop` 也会被探测到。页面从壳这里几乎拿不到任何能力：桥上只绑了一个原生选目录面板（只读的 `NSOpenPanel`）；退出、停服务这类壳控制从不暴露给页面。
 
-**内置插件**。运行时里带三个插件：`phelow.skin`（界面）、`phelow.home`（首跑与首页）、`phelow.settings`（设置弹窗）。上游把内置插件目录下每个子文件夹都当插件，拷贝发生在装配 payload 这一步；同一步里，上游自己的 `home` 与 `onboarding` 插件源被剔除、由 `phelow.home` 顶上——它们的编译产物契约保留，因为上游 translations 插件要 import。这是唯一一处内容级替换，上游没有任何源文件被打补丁。皮肤是锁开的：每次 start 前壳往这个 Pi 自己的 `pi.json` 写 `plugins.on: ["phelow.skin"]`——上游定义的文件锁——插件页上它的开关变灰。三个内置插件都没有卸载入口，因为「卸载」只对可安装的插件源存在。
+**内置插件**。运行时里带三个 Phelow 插件：`phelow.skin`（界面）、`phelow.home`（首跑与首页）、`phelow.settings`（设置弹窗）。上游把内置插件目录下每个子文件夹都当插件，拷贝发生在装配 payload 这一步；同一步里，上游自己的 `home` 与 `onboarding` 插件源被剔除、由 `phelow.home` 顶上——它们的编译产物契约保留，因为上游 translations 插件要 import。`phelow.home` 沿用了上游 home 的身份：清单名 `pi.home`、应用 `pi.home.app`、落在 `plugins/home` 目录，所以依赖 `pi.home`、import 它契约或报 `homePart` 磁贴的第三方插件照常工作。这是唯一一处内容级替换，上游没有任何源文件被打补丁。皮肤是锁开的：每次 start 前壳往这个 Pi 自己的 `pi.json` 写 `plugins.on: ["phelow.skin"]`——上游定义的文件锁——插件页上它的开关变灰。三个内置插件都没有卸载入口，因为「卸载」只对可安装的插件源存在。
 
 **打包了什么**，由 `scripts/assemble-payload.sh` 装配进 `Phelow.app/Contents/Resources/runtime/`：
 
@@ -180,7 +180,7 @@ PI_NAME=<名> HOME=<home> scripts/phelow.sh start|stop|status|link
 不用——这正是自带运行时的意义。应用带着 Pi Roam 要求的那个确切 Node 版本，从不借用 PATH 上的。
 
 **Phelow 改 Pi Roam 吗？**
-不改源码。payload 出自干净的上游 checkout；唯一的内容级替换发生在装配时——上游的 `home` 与 `onboarding` 插件源被剔除、`phelow.home` 顶上（它们的编译契约保留，因为上游要 import）。
+不改源码。payload 出自干净的上游 checkout；唯一的内容级替换发生在装配时——上游的 `home` 与 `onboarding` 插件源被剔除、`phelow.home` 顶着上游 home 的 `pi.home` 身份顶上（它们的编译契约保留，因为上游要 import）。
 
 **内置插件能停用或卸载吗？**
 不能。它们随运行时内置，壳每次启动都往 Pi 的 `pi.json` 写 `plugins.on` 把皮肤重新锁上——用的是上游自己的锁机制。想要原版 Pi Roam，直接用上游自己的发行版。

@@ -23,10 +23,12 @@
 # may be a running Pi's runtime — the user's own — so there is never a moment without one).
 #
 # The distribution's own plugins (D14) are copied in after the trim: phelow.skin and phelow.home (the
-# home page's fork, 2026-12-28) from their repositories ($PHELOW_SKIN / $PHELOW_HOME, second build
-# inputs) into the built-in plugins folder, where upstream treats every subfolder as a built-in
-# plugin. The trim also removes the upstream home and onboarding plugin sources (keep their dist/
-# contracts: translations imports them). The rules of the copy are scripts/lib/builtin-plugins.sh.
+# home page's fork, 2026-12-28; since 2026-12-29 it keeps upstream's pi.home identity and takes over
+# plugins/home, so third-party plugins depending on pi.home keep working) from their repositories
+# ($PHELOW_SKIN / $PHELOW_HOME, second build inputs) into the built-in plugins folder, where upstream
+# treats every subfolder as a built-in plugin. The trim also removes the upstream home and onboarding
+# plugin sources (keep their dist/ contracts: translations imports them). The rules of the copy are
+# scripts/lib/builtin-plugins.sh.
 #
 #   scripts/assemble-payload.sh <pieces-dir> [--platform <platform>]     (platform: darwin-arm64)
 set -euo pipefail
@@ -242,15 +244,18 @@ log_trim "$((BEFORE / 1024)) MB -> $((AFTER / 1024)) MB"
 
 # ── 发行版自带插件（D14，M2.7）：按清单从各自仓库拷进内置插件目录。放在瘦身之后：瘦身本来
 # 就不碰 pi-roam/plugins/ 下的东西，拷进来的原样进包（规则见 scripts/lib/builtin-plugins.sh）。
-# phelow.home 那一项：上游 home/onboarding 的源码已在 3c 剔除，首页由它接管。
+# phelow.home 那一项：上游 home/onboarding 的源码已在 3c 剔除，首页由它接管——它沿上游的身份与目录
+# （plugins/home，manifest 名 pi.home；清单项带 :home:pi.home），所以第三方插件依赖的 pi.home 名与契约都对得上。
 BUILTIN_SUMMARY=""
 builtin_copy_one() {
-	local name="$1" src="$2" version="$3"
-	local dst="$MODULES/@earendil-works/pi-roam/plugins/$name"
+	local name="$1" src="$2" version="$3" folder="$4" manifest="$5" allow_reserved=""
+	local dst="$MODULES/@earendil-works/pi-roam/plugins/$folder"
+	# 目标目录和仓库名不同，就是顶替上游内置插件的那一项：允许 manifest 用上游保留的 pi.* 名字。
+	[ "$manifest" = "$name" ] || allow_reserved=yes
 	builtin_plugin_copy "$src" "$dst"
-	builtin_plugin_assert "$dst" "$name" "$src"
+	builtin_plugin_assert "$dst" "$manifest" "$src" "$allow_reserved"
 	BUILTIN_SUMMARY+="$name $version, "
-	echo "assemble-payload: built-in plugin $name $version from $src ($(du -sk "$dst" | cut -f1) KB)"
+	echo "assemble-payload: built-in plugin $name $version → plugins/$folder (manifest $manifest) from $src ($(du -sk "$dst" | cut -f1) KB)"
 }
 builtin_each builtin_copy_one
 BUILTIN_SUMMARY="${BUILTIN_SUMMARY%, }"

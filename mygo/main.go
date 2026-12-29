@@ -6,7 +6,7 @@
 // 「壳 → 页面」走 Page().Eval(window.__phelowSetState…)。不用 Bind：远端 Pi 页面拿不到任何
 // 壳能力（同一个 webview，桥面干脆为零）。
 //
-//   - 启动（D3：直接从 payload 位置跑，不复制）：运行位置不对（只读卷 / quarantine）停在
+//   - 启动（D3：直接从 payload 位置跑，不复制）：运行位置不对（只读卷 / translocation 的只读路径）停在
 //     「拖进应用程序」；服务已在跑就直航（每次都经新 owner link）；否则两步
 //     （准备启动 → 连接服务）。每步失败进失败态（一句话原因 + [重试][打开日志]）。
 //   - 托盘常驻（D5）：关窗只隐藏；托盘 16pt 模板图标 + 状态点（实心 = 在跑，空心 = 停了）；
@@ -363,20 +363,13 @@ func payloadOnce() (string, error) {
 	return "", fmt.Errorf("没有找到可用的运行时包（payload）：.app 的 resources 里没有完整的 runtime/，仓库里也没有 payload/。")
 }
 
-// locationProblemFor 认运行位置检查（D3）：打包后对 .app 查 quarantine；dev 只在 payload
-// 不是仓库 payload/ 时查（PHELOW_PAYLOAD 指去只读位置仍要触发）。
+// locationProblemFor 认运行位置检查（D3）：打包后查可执行文件是否落在 quarantine translocation 的
+// 只读路径（D29 起不再查 .app 的 quarantine 属性本身——下载来的 app 都带着它，装对了也会被拦）；
+// dev 只在 payload 不是仓库 payload/ 时查（PHELOW_PAYLOAD 指去只读位置仍要触发）。
 func locationProblemFor(payload string) string {
 	dev := !mygo.App.IsPackaged() && payload == filepath.Join(repoRoot, "payload")
-	appBundle := ""
-	if mygo.App.IsPackaged() {
-		if exe, err := os.Executable(); err == nil {
-			dir := filepath.Dir(exe) // <Phelow.app>/Contents/MacOS
-			if filepath.Base(dir) == "MacOS" && filepath.Base(filepath.Dir(dir)) == "Contents" {
-				appBundle = filepath.Dir(filepath.Dir(dir))
-			}
-		}
-	}
-	return runtimeLocationProblem(payload, dev, appBundle, nil)
+	exe, _ := os.Executable()
+	return runtimeLocationProblem(payload, dev, exe, nil)
 }
 
 // envOnce 认登录 shell 环境读一次存着（探测 10 秒一跳，不能每跳都 spawn 一次登录 shell）。

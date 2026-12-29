@@ -176,6 +176,9 @@ PI_NAME=<名> HOME=<home> scripts/phelow.sh start|stop|status|link
 **macOS 拒绝打开 Phelow，是坏了吗？**
 没坏。应用是 ad-hoc 签名、未公证，Gatekeeper 会拦下所有没经 Apple 审核的应用首启。在「系统设置 → 隐私与安全性」里点一次「仍要打开」，再打开就好。
 
+**已经拖进「应用程序」了，还是提示「请把 Phelow 拖进「应用程序」文件夹」？**
+这是 0.15.7 及更早版本的问题：壳把系统的下载隔离标记误当成了没装好，0.15.8 已修。等托盘菜单出现「重启以完成更新 v0.15.8」点它；等不及就在终端执行 `xattr -dr com.apple.quarantine /Applications/Phelow.app`，再重新打开。
+
 **要装 Node.js 吗？**
 不用——这正是自带运行时的意义。应用带着 Pi Roam 要求的那个确切 Node 版本，从不借用 PATH 上的。
 

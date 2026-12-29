@@ -176,6 +176,9 @@ Project layout:
 **macOS refuses to open Phelow. Is it broken?**
 No. The app is ad-hoc signed and not notarized, so Gatekeeper blocks the first launch of any app Apple has not vetted. Approve it once in System Settings → Privacy & Security ("Open Anyway"), then open it again.
 
+**Phelow is already in Applications, but it still says "Please drag Phelow into the Applications folder"?**
+That was a bug in 0.15.7 and earlier: the shell mistook macOS's download quarantine flag for a bad install. 0.15.8 fixes it. Wait for "Restart to finish updating to v0.15.8" in the tray menu and click it, or run `xattr -dr com.apple.quarantine /Applications/Phelow.app` in Terminal and open Phelow again.
+
 **Do I need to install Node.js?**
 No — that is the point of the bundled runtime. The app carries the exact Node version Pi Roam requires and never uses one from your PATH.
 

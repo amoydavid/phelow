@@ -3,8 +3,9 @@
 // Contents/Resources/runtime/，dev 是仓库 payload/）：
 //   - payload 候选按序找第一个完整的（manifest + build.json + 解释器齐）；manifest 的 sha256
 //     写进日志，标明这次跑的是哪个 build（D9 作废后仅此用途）。
-//   - 运行位置检查（D3）：payload 所在位置不可写、或 .app 带 quarantine 属性 → 返回问题名，
-//     壳页停在「拖进应用程序」失败态；dev（仓库 payload/）不做检查。
+//   - 运行位置检查（D3）：payload 所在位置不可写（只读卷 / 磁盘镜像，或被 quarantine translocation
+//     挪到只读的随机路径）→ 返回问题名，壳页停在「拖进应用程序」失败态；dev（仓库 payload/）
+//     不做检查。D29 起不再看 .app 的 quarantine 属性本身（见 runtimeLocationProblem）。
 //   - 预热：node `--version` 一次（30 秒），须与 build.json 钉的版本一致。
 //   - start/stop/status/login --link：cwd=家目录、登录 shell 环境、各带 deadline；子进程独立
 //     进程组（Setpgid，pi-roam 自己 fork supervisor），壳退出服务不亡（D5）。
@@ -13,8 +14,6 @@
 package main
 
 import (
-	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -38,7 +37,6 @@ const (
 	linkDeadlineMs     = 30_000
 	loginEnvDeadlineMs = 8_000
 	portProbeTimeout   = 2_000 * time.Millisecond
-	xattrTimeoutMs     = 3_000
 	roamRel            = "pi-roam/node_modules/@earendil-works/pi-roam/dist/pi-roam.js"
 	maxMergedBytes     = 8 * 1024 * 1024
 	mergedKeepBytes    = 4 * 1024 * 1024
@@ -138,54 +136,37 @@ func manifestSha256(payload string) string {
 type locationDeps struct {
 	// Access 模拟 fs.accessSync(W_OK)：出错即不可写。
 	Access func(path string) error
-	// Xattr 模拟 `xattr -p com.apple.quarantine`：属性不在时返回 ""。
-	Xattr func(appBundle string) string
 }
 
+// translocationMark 是 quarantine translocation 路径的固定一段：系统把带隔离属性的 app 挪到
+// `/private/var/folders/<xx>/<yyyyyyyyy>/AppTranslocation/<UUID>/d/<App>.app` 下运行（只读、每次
+// 路径不同），可执行文件与 Resources 报的都是这个路径。
+const translocationMark = "/AppTranslocation/"
+
 // runtimeLocationProblem 认运行位置检查（D3）：payload 直接从所在位置跑，位置不对就不该跑。
-// 返回 ""（没问题）或问题名："readonly"（payload 所在位置不可写——只读卷 / 磁盘镜像）、
-// "quarantine"（.app 带隔离属性，还没有从「应用程序」被放行过）。dev（仓库 payload/）不做检查。
-func runtimeLocationProblem(payloadDir string, dev bool, appBundle string, deps *locationDeps) string {
+// 返回 ""（没问题）或问题名 "readonly"（payload 所在位置不可写——只读卷 / 磁盘镜像，或被
+// quarantine translocation 挪到只读的随机路径）。dev（仓库 payload/）不做检查。
+//
+// D29（2026-12-29）起**不再**看 .app 的 quarantine 属性：它只是「可能被 translocation」的旁证，
+// 不是问题本身——从网上下载、拖进「应用程序」的 app 里每个文件都带着它（`0083;…`），用户点
+// 「仍要打开」放行后它也不会消失，只是旗标变成 `01c1`（本机几十个早已放行、天天在用的 app
+// 内外文件都还带着）；拿它当拦截条件就是把装对了的新用户永久拦在「拖进应用程序」这一屏
+// （0.15.7 真机）。真正要防的两件事都直接查：只读位置查可写性，translocation 查路径。
+func runtimeLocationProblem(payloadDir string, dev bool, exePath string, deps *locationDeps) string {
 	if dev {
 		return ""
 	}
 	access := func(p string) error { return syscall.Access(p, 0x2) } // 0x2 = W_OK（darwin 的 syscall 不导出该常量）；fs.accessSync(W_OK) 同款：查可写性，不是存在
-	xattr := defaultRunXattr
-	if deps != nil {
-		if deps.Access != nil {
-			access = deps.Access
-		}
-		if deps.Xattr != nil {
-			xattr = deps.Xattr
-		}
+	if deps != nil && deps.Access != nil {
+		access = deps.Access
+	}
+	if strings.Contains(exePath, translocationMark) || strings.Contains(payloadDir, translocationMark) {
+		return "readonly"
 	}
 	if err := access(payloadDir); err != nil {
 		return "readonly"
 	}
-	if appBundle != "" {
-		if out := xattr(appBundle); strings.TrimSpace(out) != "" {
-			// 形如 `0083;<时间>;<来源>;|com.apple.quarantine`：首段是 hex 旗标，`00` 开头不算数
-			first := strings.TrimSpace(strings.SplitN(strings.TrimSpace(out), ";", 2)[0])
-			if first != "00" {
-				return "quarantine"
-			}
-		}
-	}
 	return ""
-}
-
-// defaultRunXattr 跑 `xattr -p com.apple.quarantine <.app>`：属性在就打印一行，不在则退出
-// 非 0（按没有算，返回 ""）。
-func defaultRunXattr(appBundle string) string {
-	ctx, cancel := context.WithTimeout(context.Background(), xattrTimeoutMs*time.Millisecond)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "/usr/bin/xattr", "-p", "com.apple.quarantine", appBundle)
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	if err := cmd.Run(); err != nil {
-		return ""
-	}
-	return out.String()
 }
 
 func isExecutable(file string) bool {

@@ -57,10 +57,10 @@ window.__phelowSetState = function (kind, payload) {
 			break;
 		case "moveneeded":
 			show("moveneeded");
+			// 原因只有「只读位置」一种（只读安装盘 / 系统的 translocation 临时路径）；D29 起
+			// 不再因 quarantine 属性拦人，也就没有「系统还没放行」那句了。
 			document.getElementById("move-reason").textContent =
-				payload.reason === "quarantine"
-					? "系统对这个位置的 app 还没放行；把它拖进「应用程序」文件夹后再打开。"
-					: "Phelow 正在从只读位置运行，就地启动不了；把它拖进「应用程序」文件夹后再打开。";
+				"Phelow 正在从只读位置运行，就地启动不了；把它拖进「应用程序」文件夹后再打开。";
 			break;
 		default:
 			break;

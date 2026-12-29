@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,6 +40,7 @@ func newTestUpdateSvc(t *testing.T) *updateSvc {
 	}
 	// 落盘一律走临时目录——fake=="" 的路径会真的写 updates.json，别碰用户 HOME
 	c.prefsPath = filepath.Join(t.TempDir(), "mygo", "updates.json")
+	c.markerPath = filepath.Join(t.TempDir(), "mygo", "update-restart")
 	c.nowFn = func() time.Time { return c.bootAt }
 	c.enabledFn = func() bool { return true }
 	c.checkFn = func(ctx context.Context) (*mygo.Update, error) { return nil, nil }
@@ -212,6 +214,81 @@ func TestTickDueLaunchesTheCheck(t *testing.T) {
 	case <-time.After(50 * time.Millisecond):
 	}
 	close(block)
+}
+
+// ── 更新后重启服务的标记（D28，0.15.2）────────────────────────────────────────
+
+// Install 成功落 ready 时落标记（下次启动把旧服务换成新核心）。
+func TestInstallSuccessWritesRestartMarker(t *testing.T) {
+	c := newTestUpdateSvc(t)
+	c.prefs = UpdatePrefs{AutoCheck: true, IntervalHours: 24, AutoDownload: false}
+	c.avail = &mygo.Update{Version: "0.15.2"}
+	c.state = upStateAvailable
+	c.installFn = func(ctx context.Context, up *mygo.Update, progress func(downloaded, total int64)) error {
+		progress(1, 1)
+		return nil
+	}
+	if _, err := c.requestDownload(); err != nil {
+		t.Fatalf("requestDownload: %v", err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for c.Status().State != upStateReady {
+		if time.Now().After(deadline) {
+			t.Fatalf("did not reach ready: %s", c.Status().State)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	data, err := os.ReadFile(c.markerPath)
+	if err != nil {
+		t.Fatalf("marker not written: %v", err)
+	}
+	if strings.TrimSpace(string(data)) != "0.15.2" {
+		t.Fatalf("marker content %q", string(data))
+	}
+}
+
+// 假模式（PHELOW_UPDATE_FAKE）不写标记：验收用的假下载不能碰真盘。
+func TestFakeDownloadDoesNotWriteRestartMarker(t *testing.T) {
+	c := newTestUpdateSvc(t)
+	c.fake = "available"
+	c.avail = &mygo.Update{Version: "0.15.2"}
+	c.state = upStateAvailable
+	if _, err := c.requestDownload(); err != nil {
+		t.Fatalf("requestDownload: %v", err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for c.Status().State != upStateReady {
+		if time.Now().After(deadline) {
+			t.Fatalf("did not reach ready: %s", c.Status().State)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if _, err := os.Stat(c.markerPath); !os.IsNotExist(err) {
+		t.Fatalf("fake mode wrote the marker: %v", err)
+	}
+}
+
+// 标记读一次就删掉；空内容也算在（启动时照常去停旧服务，版本号只进日志）。
+func TestUpdateRestartMarkerConsumedOnce(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mygo", "update-restart")
+	if err := writeUpdateRestartMarkerAt(path, "0.15.2"); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if v, ok := consumeUpdateRestartMarkerAt(path); !ok || v != "0.15.2" {
+		t.Fatalf("first consume: %q %v", v, ok)
+	}
+	if v, ok := consumeUpdateRestartMarkerAt(path); ok || v != "" {
+		t.Fatalf("second consume should be absent: %q %v", v, ok)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("marker still on disk: %v", err)
+	}
+	if err := os.WriteFile(path, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := consumeUpdateRestartMarkerAt(path); !ok || v != "" {
+		t.Fatalf("empty marker: %q %v", v, ok)
+	}
 }
 
 // ── 偏好校验与落盘 ───────────────────────────────────────────────────────────

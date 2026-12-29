@@ -134,6 +134,7 @@ type updateSvc struct {
 	lastProgressPush time.Time     // 上次推进度事件的时间（节流用）
 	wake             chan struct{} // 墙钟循环的踢醒信号（容量 1）
 	prefsPath        string        // 偏好文件路径（零值 = 真路径；单测注入临时目录，别写用户 HOME）
+	markerPath       string        // 更新重启服务标记路径（零值 = 真路径；单测注入临时目录）
 
 	enabledOnce sync.Once // Updater.Enabled() 有安装位置探测（IO），进程内缓存
 	enabled     bool
@@ -312,6 +313,46 @@ func (c *updateSvc) saveLocked() {
 	if err := saveUpdatePrefsTo(c.savePrefsPath(), f); err != nil {
 		log("update prefs save failed: " + err.Error())
 	}
+}
+
+// ── 更新后重启服务的标记（D28，0.15.2）────────────────────────────────────────
+//
+// Install 成功（state 落 ready）时在 mygo/update-restart 落一行版本号：下次壳启动时看到它，就把还
+// 在跑的旧服务停掉、用新运行时重新拉起——插件（皮肤、设置）与核心都是 Pi 启动时加载的，不换服务
+// 新皮肤不会生效（0.15.1 用户实机踩到：更新后壳已经是新版，皮肤还是旧 Pi 里的旧版）。用户点「重启
+// 以完成更新」或自己退出重开，两条路都是「下次启动」，所以标记在 Install 成功时就落，不等点重启。
+
+const updateRestartMarkerName = "mygo/update-restart"
+
+// updateRestartMarkerPath 是标记的真路径（与 updates.json 同目录）。
+func updateRestartMarkerPath() string {
+	return filepath.Join(appSupportDir(homeDir()), updateRestartMarkerName)
+}
+
+// restartMarkerPath 是本次落盘的目标（单测注入临时目录，别写用户 HOME）。
+func (c *updateSvc) restartMarkerPath() string {
+	if c.markerPath != "" {
+		return c.markerPath
+	}
+	return updateRestartMarkerPath()
+}
+
+// writeUpdateRestartMarkerAt 落标记（内容是版本号，启动时写进日志）。
+func writeUpdateRestartMarkerAt(path, version string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(version+"\n"), 0o644)
+}
+
+// consumeUpdateRestartMarkerAt 读并删掉标记：返回内容与是否在（空内容也算在）。
+func consumeUpdateRestartMarkerAt(path string) (string, bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", false
+	}
+	_ = os.Remove(path)
+	return strings.TrimSpace(string(data)), true
 }
 
 // ── 初始化 ───────────────────────────────────────────────────────────────────
@@ -749,6 +790,14 @@ func (c *updateSvc) runDownload(up *mygo.Update) {
 		log("update install: 完成 v" + up.Version + "，等用户重启")
 		c.state = upStateReady
 		c.progress = 1
+		// 下次启动把旧服务换成新核心（D28）；假模式不写盘
+		if c.fake == "" {
+			if err := writeUpdateRestartMarkerAt(c.restartMarkerPath(), up.Version); err != nil {
+				log("update restart marker: " + err.Error())
+			} else {
+				log("update restart marker: 已落，下次启动先停旧服务再换新核心")
+			}
+		}
 	}
 	st := c.snapshotLocked()
 	c.mu.Unlock()

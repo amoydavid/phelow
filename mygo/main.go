@@ -400,6 +400,20 @@ func fail(g int, reason string) {
 	focusMain()
 }
 
+// waitPortClosed 等端口不再应答（更新后停旧服务、起始前）；超时返回 false。
+func waitPortClosed(port int, timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for {
+		if !portOpen(port) {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
 // probeStatusAtBoot 认 boot 开头的探测（整 30 秒 deadline，与 10 秒一跳的 probeService 分开）。
 func probeStatusAtBoot(node, roam, pi string) (int, bool, string) {
 	env := envOnce()
@@ -454,6 +468,33 @@ func boot(g int) error {
 	if perr != nil {
 		fail(g, perr.Error())
 		return nil
+	}
+
+	// 0.5) 更新后的首次启动（D28，0.15.2）：上次装好更新时落了 mygo/update-restart——跑着的服务
+	//    还跑在旧运行时上（旧核心 + 旧插件），先把它停掉，下面照常 start 会用新运行时拉起来，
+	//    更新才真正生效。没服务在跑就什么都不用做（下面直接起新的）。
+	if version, ok := consumeUpdateRestartMarkerAt(updateRestartMarkerPath()); ok {
+		log("update restart: 上次装好 v" + version + "，本次启动把跑着的旧服务换成新核心")
+		env := envOnce()
+		before := statusPi(node, roam, pi, env, statusDeadlineMs)
+		logRun("status (update restart)", before)
+		port, portOK := parseStatusPort(before.Merged)
+		if portOK && port > 0 {
+			out := stopPi(node, roam, pi, env)
+			logRun("stop (update restart)", out)
+			if out.TimedOut || !out.Success {
+				log("update restart: 旧服务没停成功，继续正常启动（会沿用旧核心）")
+			} else if !waitPortClosed(port, 5*time.Second) {
+				log(fmt.Sprintf("update restart: stop 说成了，但端口 %d 还在答", port))
+			} else {
+				log(fmt.Sprintf("update restart: 旧服务已停（端口 %d 不再答），下面用新运行时拉起", port))
+			}
+		} else {
+			log("update restart: 没有在跑的服务，直接起（已是新运行时）")
+		}
+		if bootStale(g) {
+			return nil
+		}
 	}
 
 	// 1) 服务已在跑 → 直航（每次都经新 owner link：壳的 webview 可能还没签入过，直接进

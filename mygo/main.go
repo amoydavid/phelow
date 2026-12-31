@@ -213,6 +213,17 @@ func createWindow() {
 	})
 	win = w
 	page := w.Page()
+	// 右键菜单去掉浏览器自带的三项（2026-12-30，用户：「在空白地方右键会看到这样的菜单。你认为有用吗？」）：
+	// 返回/前进/重新加载是 WebView 的网页遗产，单页聊天界面没有导航心智，误点「重新加载」整个渲染层重载。
+	// 空白处（无可编辑、无选中文字、无链接/图）整份不弹；输入框与选中文字处保留原生编辑项（复制/粘贴/查询等），
+	// 只摘掉那三项。mygo 在 macOS 是改 WKWebView 的菜单原位（willOpenMenu），查询/服务/拼写建议不受影响。
+	page.OnContextMenu(func(e *mygo.ContextMenuEvent) {
+		if e.Editable || e.SelectionText != "" || e.LinkURL != "" || e.ImageURL != "" || e.MediaURL != "" {
+			e.Menu.Remove(mygo.ContextMenuBack, mygo.ContextMenuForward, mygo.ContextMenuReload, mygo.ContextMenuStop, mygo.ContextMenuInspect)
+		} else {
+			e.PreventDefault()
+		}
+	})
 	page.OnDidFinishLoad(func() {
 		url := page.URL()
 		mu.Lock()
